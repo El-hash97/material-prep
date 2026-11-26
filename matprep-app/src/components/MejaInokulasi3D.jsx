@@ -88,13 +88,14 @@ function buildScene(view, onPick, area) {
   };
 
   // kamera
+  const az = area ? 1.2 : 0; // area: tumpukan carbon di seberang hopper
   const ax = area ? AREA_CENTER_X : 0, span = area ? 2.0 : 1; // area: geser ke tengah & mundur
   const CAMS = Object.fromEntries(Object.entries({
     overview: [[0, 4.4, 3.0], [0, .9, -.15]],
     front: [[0, 1.75, 4.4], [0, 1.0, 0]],
     back: [[0, 2.1, -4.4], [0, 1.05, -.3]],
     top: [[0, 4.7, .3], [0, .9, -.05]],
-  }).map(([k, [p, t]]) => [k, [[p[0] + ax, p[1], p[2]], [t[0] + ax, t[1] + (area ? .3 : 0), t[2]]]]));
+  }).map(([k, [p, t]]) => [k, [[p[0] + ax, p[1], p[2] + az], [t[0] + ax, t[1] + (area ? .3 : 0), t[2] + az]]]));
   const fit = ([p, t]) => {
     const k = Math.max(1, 1.75 * span / camera.aspect) * 1.3; // meja + material curah di kiri-kanan
     return [new THREE.Vector3(...p).sub(new THREE.Vector3(...t)).multiplyScalar(k).add(new THREE.Vector3(...t)).toArray(), t];

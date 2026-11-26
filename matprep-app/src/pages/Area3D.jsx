@@ -20,7 +20,7 @@ export default function Area3D() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Area 3D</h1>
-          <div className="page-sub">Meja inokulasi, hopper Silicon FC · Mangan · Silicon FCD, dan timbangan beroda</div>
+          <div className="page-sub">Meja inokulasi, hopper Silicon FC · Mangan · Silicon FCD, timbangan beroda, dolly material dan tumpukan carbon</div>
         </div>
       </div>
       <section className="tile">
