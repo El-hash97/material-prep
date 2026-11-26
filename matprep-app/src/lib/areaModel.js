@@ -13,6 +13,7 @@ export const HOPPERS = [
 export const SCALE_POS = [-8.25, 1.55];
 export const FESI_X = -9.55; // jumbo bag Ferro Silicon pertama, di kiri hopper Silicon FC; bag kedua 1,2 m di kirinya
 export const CARBON_Z = 4.8; // bak tumpukan carbon, di seberang hopper (saling berhadapan)
+export const CARBON_AT = [-6.65, 4.8, 4.2]; // [x, z, lebar] volume klik & label stok Carbon (= tumpukan carbon)
 export const DOLLY_POS = [-6.65, 3.0]; // di lorong antara hopper dan tumpukan carbon
 export const AREA_CENTER_X = -4.6; // tengah area + meja
 
@@ -201,16 +202,18 @@ export function buildAreaModel(root) {
     box(.16, .02, .03, inox, x, .14, CZ - BD / 2 - .03, root);
   }
   const PAL = .25; // rel + pallet di dalam bak
-  function stack(x, layers, color, corners, seed) {
+  function stack(x, n, color, corners, seed) { // n karung, 6 per lapis, lapis teratas boleh tidak penuh
+    const layers = Math.ceil(n / 6);
     const r = mulberry32(seed);
     for (const sx of [-.45, 0, .45]) box(.08, .1, 1.1, wood, x + sx, .15, CZ, root);
     box(1.1, .025, 1.1, wood, x, PAL - .0125, CZ, root);
-    const inst = new THREE.InstancedMesh(sackGeo, sackMat, layers * 6);
+    const inst = new THREE.InstancedMesh(sackGeo, sackMat, n);
     const d = new THREE.Object3D(), base = new THREE.Color(color), col = new THREE.Color();
     let k = 0;
     for (let ly = 0; ly < layers; ly++) {
       const rot = ly % 2 === 1;
       for (let a = 0; a < 2; a++) for (let b = 0; b < 3; b++) {
+        if (k >= n) break;
         const u = (a - .5) * .55, v = (b - 1) * .36;
         d.position.set(x + (rot ? v : u) + (r() - .5) * .02, PAL + .12 * (ly + .5), CZ + (rot ? u : v) + (r() - .5) * .02);
         d.rotation.set((r() - .5) * .05, (rot ? Math.PI / 2 : 0) + (r() - .5) * .06, (r() - .5) * .05);
@@ -223,9 +226,10 @@ export function buildAreaModel(root) {
     box(1.14, h, 1.14, film, x, PAL + h / 2, CZ, root).castShadow = false;
     if (corners) for (const sx of [-1, 1]) box(.26, h * .9, .012, cardboard, x + sx * .45, PAL + h * .46, CZ - .575, root); // pelindung sudut karton
   }
-  stack(HOPPERS[0].x, 8, 0xe9ecec, true, 61);
-  stack(HOPPERS[1].x, 8, 0xe9ecec, true, 62);
-  stack(HOPPERS[2].x, 3, 0x3f9f86, false, 63);
+  // total 100 karung: 48 + 34 + 18
+  stack(HOPPERS[0].x, 48, 0xe9ecec, true, 61);
+  stack(HOPPERS[1].x, 34, 0xe9ecec, true, 62);
+  stack(HOPPERS[2].x, 18, 0x3f9f86, false, 63);
   box(.5, .006, .4, cardboard, HOPPERS[1].x + .7, .004, CZ - BD / 2 - .45, root).rotation.y = .4; // karton bekas di lantai
 
   // ---------- dolly material: troli 2 tingkat, gagang lengkung belang hijau-putih, keranjang kuning + karung carbon ----------
@@ -268,7 +272,6 @@ export function buildAreaModel(root) {
 
   return {
     tags: [
-      { text: 'Tumpukan Carbon', pos: [HOPPERS[1].x, 1.55, CARBON_Z] },
       { text: 'Dolly material', pos: [DOLLY_POS[0], 1.35, DOLLY_POS[1]] },
       { text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
       { text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },

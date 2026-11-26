@@ -30,7 +30,8 @@ export const clamp01 = v => Math.max(0, Math.min(1, v));
 export const frac = (v, lv) => (lv && lv.cap > 0 ? clamp01(v / lv.cap) : 0);
 
 // fesiX: pindahkan Ferro Silicon (halaman Area 3D: kiri hopper silicon, 2 jumbo bag)
-export function buildMejaModel(root, { fesiX } = {}) {
+// carbonAt [x, z, w]: Carbon di tempat lain (Area 3D) -> pallet carbon di kiri meja tidak dibangun
+export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
   const steel = new THREE.MeshStandardMaterial({ color: 0x6c7476, metalness: .55, roughness: .55 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x474d50, metalness: .5, roughness: .62 });
   const binFront = new THREE.MeshStandardMaterial({ color: 0x6c7476, metalness: .55, roughness: .55, transparent: true });
@@ -142,33 +143,36 @@ export function buildMejaModel(root, { fesiX } = {}) {
   const CX = BULK[0].x, FX = fesiX ?? BULK[1].x;
   const brnd = mulberry32(11), bd = new THREE.Object3D();
 
-  // Carbon: bak baja rendah, pallet, 6 lapis x 6 karung (orientasi selang-seling), stretch film
-  for (const [a, b, c, d] of [[-.66, -.66, .66, -.64], [-.66, .64, .66, .66], [-.66, -.66, -.64, .66], [.64, -.66, .66, .66]]) boxMM(CX + a, 0, BZ + b, CX + c, .3, BZ + d, steel);
-  pallet(CX, BZ, 1.1, 1.1);
   const SACK_H = .12, LAYERS = 6;
-  const sackInst = new THREE.InstancedMesh(new RoundedBoxGeometry(.54, SACK_H, .35, 3, .055), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), LAYERS * 6);
-  sackInst.castShadow = sackInst.receiveShadow = true; root.add(sackInst);
-  {
-    const green = new THREE.Color(0x6aa595), col = new THREE.Color();
-    let k = 0;
-    for (let ly = 0; ly < LAYERS; ly++) {
-      const rot = ly % 2 === 1;
-      for (let a = 0; a < 2; a++) for (let b = 0; b < 3; b++) {
-        const u = (a - .5) * .55, v = (b - 1) * .36;
-        bd.position.set(CX + (rot ? v : u) + (brnd() - .5) * .02, PAL + SACK_H * (ly + .5), BZ + (rot ? u : v) + (brnd() - .5) * .02);
-        bd.rotation.set((brnd() - .5) * .05, (rot ? Math.PI / 2 : 0) + (brnd() - .5) * .06, (brnd() - .5) * .05);
-        bd.scale.set(1, .9 + brnd() * .2, 1); bd.updateMatrix(); sackInst.setMatrixAt(k, bd.matrix);
-        sackInst.setColorAt(k++, col.copy(green).multiplyScalar(.8 + brnd() * .3));
+  let setSacks = () => {};
+  if (!carbonAt) {
+    // Carbon: bak baja rendah, pallet, 6 lapis x 6 karung (orientasi selang-seling), stretch film
+    for (const [a, b, c, d] of [[-.66, -.66, .66, -.64], [-.66, .64, .66, .66], [-.66, -.66, -.64, .66], [.64, -.66, .66, .66]]) boxMM(CX + a, 0, BZ + b, CX + c, .3, BZ + d, steel);
+    pallet(CX, BZ, 1.1, 1.1);
+    const sackInst = new THREE.InstancedMesh(new RoundedBoxGeometry(.54, SACK_H, .35, 3, .055), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), LAYERS * 6);
+    sackInst.castShadow = sackInst.receiveShadow = true; root.add(sackInst);
+    {
+      const green = new THREE.Color(0x6aa595), col = new THREE.Color();
+      let k = 0;
+      for (let ly = 0; ly < LAYERS; ly++) {
+        const rot = ly % 2 === 1;
+        for (let a = 0; a < 2; a++) for (let b = 0; b < 3; b++) {
+          const u = (a - .5) * .55, v = (b - 1) * .36;
+          bd.position.set(CX + (rot ? v : u) + (brnd() - .5) * .02, PAL + SACK_H * (ly + .5), BZ + (rot ? u : v) + (brnd() - .5) * .02);
+          bd.rotation.set((brnd() - .5) * .05, (rot ? Math.PI / 2 : 0) + (brnd() - .5) * .06, (brnd() - .5) * .05);
+          bd.scale.set(1, .9 + brnd() * .2, 1); bd.updateMatrix(); sackInst.setMatrixAt(k, bd.matrix);
+          sackInst.setColorAt(k++, col.copy(green).multiplyScalar(.8 + brnd() * .3));
+        }
       }
     }
+    const wrap = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xeef6ff, transparent: true, opacity: .14, roughness: .1, metalness: .2, depthWrite: false }));
+    root.add(wrap);
+    setSacks = layers => {
+      sackInst.count = layers * 6; wrap.visible = layers > 0;
+      const h = layers * SACK_H + .02; wrap.scale.set(1.14, h, 1.1); wrap.position.set(CX, PAL + h / 2, BZ);
+    };
+    setSacks(LAYERS);
   }
-  const wrap = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xeef6ff, transparent: true, opacity: .14, roughness: .1, metalness: .2, depthWrite: false }));
-  root.add(wrap);
-  function setSacks(layers) {
-    sackInst.count = layers * 6; wrap.visible = layers > 0;
-    const h = layers * SACK_H + .02; wrap.scale.set(1.14, h, 1.1); wrap.position.set(CX, PAL + h / 2, BZ);
-  }
-  setSacks(LAYERS);
 
   // Ferro Silicon: jumbo bag (FIBC) menggembung di atas pallet, sabuk, tali angkat, tulisan stensil
   pallet(FX, BZ, 1.1, 1.1);
@@ -284,6 +288,7 @@ export function buildMejaModel(root, { fesiX } = {}) {
 
   return {
     lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS,
-    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, bulkX: [CX, fesiX === undefined ? FX : FX - .6], bulkW: [1.2, fesiX === undefined ? 1.2 : 2.4] },
+    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, bulkX: [carbonAt?.[0] ?? CX, fesiX === undefined ? FX : FX - .6], bulkZ: [carbonAt?.[1] ?? BZ, BZ],
+      bulkW: [carbonAt?.[2] ?? 1.2, fesiX === undefined ? 1.2 : 2.4], bulkY: [carbonAt ? 1.75 : 1.15, 1.15] },
   };
 }
