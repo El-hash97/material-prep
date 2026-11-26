@@ -6,7 +6,7 @@ import { Skel } from '../components/LoadState';
 
 const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
-// Dashboard 3D area inokulasi: meja inokulasi + hopper Silicon FC / Mangan / Silicon FCD, timbangan beroda, karung.
+// Dashboard 3D area inokulasi: meja inokulasi + hopper Silicon FC / Mangan / Silicon FCD, timbangan beroda.
 export default function Area3D() {
   const settings = db.getSettings();
   const { activeShift, stock } = buildDashboard(db.getShifts(), settings, 7, todayStr());
@@ -20,7 +20,7 @@ export default function Area3D() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Area 3D</h1>
-          <div className="page-sub">Meja inokulasi, hopper Silicon FC · Mangan · Silicon FCD, timbangan beroda dan karung silicon</div>
+          <div className="page-sub">Meja inokulasi, hopper Silicon FC · Mangan · Silicon FCD, dan timbangan beroda</div>
         </div>
       </div>
       <section className="tile">

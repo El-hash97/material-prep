@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { buildSack } from './sack3d';
 
 // Area di kiri meja inokulasi (dari foto lantai produksi, folder asset/):
 // 3 hopper biru Silicon FC · Mangan · Silicon FCD, timbangan beroda + pallet biru di depan hopper FC,
-// dan 1 karung Silicon FC + 1 karung Silicon FCD. Satuan meter, sisi operator ke +z (sama dengan meja).
+// Satuan meter, sisi operator ke +z (sama dengan meja).
 
 export const HOPPERS = [
   { id: 'fc', label: ['SILICON', 'FC'], x: -8.0, tall: false, mesh: 'small', labelX: -.42 },
@@ -11,7 +10,6 @@ export const HOPPERS = [
   { id: 'fcd', label: ['SILICON', 'FCD'], x: -5.3, tall: true, mesh: 'narrow', labelX: .42 },
 ];
 export const SCALE_POS = [-8.25, 1.55];
-export const SACK_POS = { fc: [-9.05, .75], fcd: [-4.3, .75] };
 export const AREA_CENTER_X = -3.0; // tengah area + meja + material curah
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -105,9 +103,7 @@ export function buildAreaModel(root) {
     frustum(HX, .17, BOX0 - .98, D / W, blue, 0, (BOX0 + .98) / 2, 0, g);
     if (h.tall) {
       frustum(.7, .5, .55, D / W, blue, 0, BOX1 + .275, 0, g);
-      for (const x of [-.36, .36]) box(.06, .95, .06, blue, x, BOX1 + .47, HZ - .15, g);
-      box(1.2, .03, 1.0, blue, 0, 2.86, .05, g).rotation.x = .28;
-      box(.5, .3, .02, plate, 0, 2.3, .4, g); // mulut pengisian
+      // atas terbuka: tanpa plang/atap supaya tidak menghalangi pengisian
     } else {
       frustum(.72, .62, .3, D / W, blue, 0, BOX1 + .15, 0, g);
       lumps(60, .04, 0x8a949c, r => [(r() - .5) * 1.2, BOX1 + .2 + r() * .05, (r() - .5) * 1.05], g, seed + 1);
@@ -185,28 +181,12 @@ export function buildAreaModel(root) {
   });
   box(.1, .55, .5, new THREE.MeshStandardMaterial({ map: palTex, roughness: .35, metalness: .1 }), -CW - .09, .4, 0, cart).rotation.z = .08;
 
-  // ---------- karung Silicon FC & FCD ----------
-  for (const id of ['fc', 'fcd']) {
-    const tex = canvasTex(512, 768, (gg, w, h) => {
-      gg.fillStyle = '#e7e4da'; gg.fillRect(0, 0, w, h);
-      gg.strokeStyle = 'rgba(0,0,0,.05)'; for (let y = 0; y < h; y += 6) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(w, y); gg.stroke(); }
-      gg.fillStyle = id === 'fc' ? '#1f4f8f' : '#a3262a'; gg.fillRect(40, 150, w - 80, 10); gg.fillRect(40, 470, w - 80, 10);
-      gg.textAlign = 'center'; gg.font = 'bold 84px Arial, sans-serif'; gg.fillText('SILICON', w / 2, 290);
-      gg.font = 'bold 120px Arial, sans-serif'; gg.fillText(id.toUpperCase(), w / 2, 420);
-      gg.fillStyle = '#333'; gg.font = 'bold 40px Arial, sans-serif'; gg.fillText('NETTO 25 KG', w / 2, 580);
-    });
-    const s = buildSack('default', tex);
-    s.position.set(SACK_POS[id][0], 0, SACK_POS[id][1]); s.rotation.y = id === 'fc' ? .35 : -.35; root.add(s);
-  }
-
   return {
     tags: [
       { text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
       { text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },
       { text: 'Silicon FCD', pos: [HOPPERS[2].x, 3.05, .3] },
       { text: 'Timbangan', pos: [SCALE_POS[0], 1.85, SCALE_POS[1]] },
-      { text: 'Karung Silicon FC', pos: [SACK_POS.fc[0], .85, SACK_POS.fc[1]] },
-      { text: 'Karung Silicon FCD', pos: [SACK_POS.fcd[0], .85, SACK_POS.fcd[1]] },
     ],
   };
 }
