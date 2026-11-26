@@ -5,7 +5,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
-import { buildAreaModel, AREA_CENTER_X } from '../lib/areaModel';
+import { buildAreaModel, AREA_CENTER_X, FESI_X } from '../lib/areaModel';
 
 const IDX = Object.fromEntries(ITEMS.map((c, i) => [c.material, i]));
 const where = i => ITEMS[i].where ?? (i < 3 ? `Box kiri depan · kompartemen ${i + 1}` : `Hopper depan no. ${i - 2}`);
@@ -54,7 +54,7 @@ function buildScene(view, onPick, area) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const grid = new THREE.GridHelper(40, 80, 0x2b3439, 0x22292d); grid.position.y = .001; scene.add(grid);
 
-  const { lids, fills, updateFill, setSacks, bagG, binFront, LAYERS, dims } = buildMejaModel(scene);
+  const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X } : {});
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L, BZ } = dims;
   if (area) for (const t of buildAreaModel(scene).tags) {
     const el = document.createElement('div');
@@ -77,10 +77,10 @@ function buildScene(view, onPick, area) {
     const o = new CSS2DObject(el); o.position.set(cx(i), TOP + .02, BZ1 + .01); scene.add(o); tags.push(el);
   });
   BULK.forEach((b, j) => {
-    const v = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
-    v.position.set(b.x, .55, BZ); v.userData.idx = COMP.length + j; scene.add(v); vols.push(v);
+    const v = new THREE.Mesh(new THREE.BoxGeometry(dims.bulkW[j], 1.1, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+    v.position.set(dims.bulkX[j], .55, BZ); v.userData.idx = COMP.length + j; scene.add(v); vols.push(v);
     const el = document.createElement('div');
-    const o = new CSS2DObject(el); o.position.set(b.x, 1.15, BZ); scene.add(o); tags.push(el);
+    const o = new CSS2DObject(el); o.position.set(dims.bulkX[j], 1.15, BZ); scene.add(o); tags.push(el);
   });
   const fitBox = (b, i, pad) => {
     const v = vols[i], { width, height, depth } = v.geometry.parameters;
@@ -88,7 +88,7 @@ function buildScene(view, onPick, area) {
   };
 
   // kamera
-  const ax = area ? AREA_CENTER_X : 0, span = area ? 1.95 : 1; // area: geser ke tengah & mundur
+  const ax = area ? AREA_CENTER_X : 0, span = area ? 2.0 : 1; // area: geser ke tengah & mundur
   const CAMS = Object.fromEntries(Object.entries({
     overview: [[0, 4.4, 3.0], [0, .9, -.15]],
     front: [[0, 1.75, 4.4], [0, 1.0, 0]],
@@ -156,7 +156,7 @@ function buildScene(view, onPick, area) {
       // material curah: tanpa data stok tampil penuh sebagai dekorasi
       const lc = lvMap.Carbon, lf = lvMap['Ferro Silicon'];
       setSacks(lc ? Math.ceil(frac(lc.solid, lc) * LAYERS) : LAYERS);
-      bagG.scale.y = lf ? Math.max(.12, frac(lf.solid, lf)) : 1;
+      for (const b of bags) b.scale.y = lf ? Math.max(.12, frac(lf.solid, lf)) : 1;
       ITEMS.forEach((c, i) => {
         const lv = lvMap[c.material];
         const on = i === selIdx;
@@ -287,7 +287,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
                   )}
                   {on && (
                     <p className="mt-1.5 text-[11px] leading-snug text-steel-dim">
-                      {c ? <><span className="text-steel">{c.cat} · {where(ci)}.</span> {c.desc}</> : 'Tidak ada kompartemen untuk material ini di meja inokulasi.'}
+                      {c ? <><span className="text-steel">{c.cat} · {area && c.id === 'fesi' ? '2 jumbo bag di kiri hopper Silicon FC' : where(ci)}.</span> {c.desc}</> : 'Tidak ada kompartemen untuk material ini di meja inokulasi.'}
                     </p>
                   )}
                 </div>

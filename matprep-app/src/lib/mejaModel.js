@@ -29,7 +29,8 @@ export const ITEMS = [...COMP, ...BULK];
 export const clamp01 = v => Math.max(0, Math.min(1, v));
 export const frac = (v, lv) => (lv && lv.cap > 0 ? clamp01(v / lv.cap) : 0);
 
-export function buildMejaModel(root) {
+// fesiX: pindahkan Ferro Silicon (halaman Area 3D: kiri hopper silicon, 2 jumbo bag)
+export function buildMejaModel(root, { fesiX } = {}) {
   const steel = new THREE.MeshStandardMaterial({ color: 0x6c7476, metalness: .55, roughness: .55 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x474d50, metalness: .5, roughness: .62 });
   const binFront = new THREE.MeshStandardMaterial({ color: 0x6c7476, metalness: .55, roughness: .55, transparent: true });
@@ -138,7 +139,7 @@ export function buildMejaModel(root) {
     for (let k = 0; k < 7; k++) { const zc = z - d / 2 + .05 + k * (d - .1) / 6; boxMM(x - w / 2, .1, zc - .05, x + w / 2, PAL, zc + .05, wood); }
   }
   const BZ = .05; // z tengah material curah
-  const [CX, FX] = BULK.map(b => b.x);
+  const CX = BULK[0].x, FX = fesiX ?? BULK[1].x;
   const brnd = mulberry32(11), bd = new THREE.Object3D();
 
   // Carbon: bak baja rendah, pallet, 6 lapis x 6 karung (orientasi selang-seling), stretch film
@@ -201,6 +202,11 @@ export function buildMejaModel(root) {
   });
   const label = new THREE.Mesh(new THREE.CylinderGeometry(.545, .545, .5, 24, 1, true, -.75, 1.5), new THREE.MeshStandardMaterial({ map: stencil, transparent: true, roughness: .9, depthWrite: false }));
   label.position.y = .58; bagG.add(label);
+  const bags = [bagG];
+  if (fesiX !== undefined) { // jumbo bag kedua di sebelah kirinya
+    pallet(FX - 1.2, BZ, 1.1, 1.1);
+    const b2 = bagG.clone(); b2.position.x = FX - 1.2; b2.rotation.y = .6; root.add(b2); bags.push(b2);
+  }
 
   // foto material
   const loader = new THREE.TextureLoader();
@@ -277,7 +283,7 @@ export function buildMejaModel(root) {
   });
 
   return {
-    lids, fills, updateFill, setSacks, bagG, binFront, LAYERS,
-    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ },
+    lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS,
+    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, bulkX: [CX, fesiX === undefined ? FX : FX - .6], bulkW: [1.2, fesiX === undefined ? 1.2 : 2.4] },
   };
 }
