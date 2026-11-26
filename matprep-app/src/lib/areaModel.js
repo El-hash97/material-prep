@@ -12,8 +12,8 @@ export const HOPPERS = [
 ];
 export const SCALE_POS = [-8.25, 1.55];
 export const FESI_X = -9.55; // jumbo bag Ferro Silicon pertama, di kiri hopper Silicon FC; bag kedua 1,2 m di kirinya
-export const CARBON_Z = 3.7; // bak tumpukan carbon, di seberang hopper (saling berhadapan)
-export const DOLLY_POS = [-6.65, 2.4]; // di lorong antara hopper dan tumpukan carbon
+export const CARBON_Z = 4.8; // bak tumpukan carbon, di seberang hopper (saling berhadapan)
+export const DOLLY_POS = [-6.65, 3.0]; // di lorong antara hopper dan tumpukan carbon
 export const AREA_CENTER_X = -4.6; // tengah area + meja
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

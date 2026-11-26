@@ -88,7 +88,7 @@ function buildScene(view, onPick, area) {
   };
 
   // kamera
-  const az = area ? 1.2 : 0; // area: tumpukan carbon di seberang hopper
+  const az = area ? 1.7 : 0; // area: tumpukan carbon di seberang hopper
   const ax = area ? AREA_CENTER_X : 0, span = area ? 2.0 : 1; // area: geser ke tengah & mundur
   const CAMS = Object.fromEntries(Object.entries({
     overview: [[0, 4.4, 3.0], [0, .9, -.15]],
