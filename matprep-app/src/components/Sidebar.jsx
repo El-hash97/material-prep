@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  LayoutDashboard, ClipboardList, Archive, Settings, ChevronsLeft, X,
+  LayoutDashboard, Boxes, ClipboardList, Archive, Settings, ChevronsLeft, X,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { db } from '../store/db';
@@ -8,6 +8,7 @@ import logo from '../assets/brand/matprep-symbol.svg';
 
 const NAV_ITEMS = [
   { key: 'dashboard', Icon: LayoutDashboard, label: 'Dashboard' },
+  { key: 'area-3d',   Icon: Boxes,           label: 'Area 3D' },
   { key: 'planning',  Icon: ClipboardList,   label: 'Buat Bon', notif: true },
   { key: 'riwayat',   Icon: Archive,          label: 'Riwayat' },
   { key: 'settings',  Icon: Settings,         label: 'Pengaturan' },

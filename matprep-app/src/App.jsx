@@ -5,6 +5,7 @@ import Modal from './components/Modal';
 import logoSmall from './assets/brand/matprep-symbol-small.svg';
 import { DashboardSkeleton, BootError } from './components/LoadState';
 import Dashboard from './pages/Dashboard';
+import Area3D from './pages/Area3D';
 import Planning from './pages/Planning';
 import TutupShift from './pages/TutupShift';
 import Riwayat from './pages/Riwayat';
@@ -12,6 +13,7 @@ import Settings from './pages/Settings';
 
 const PAGES = {
   dashboard: Dashboard,
+  'area-3d': Area3D,
   planning: Planning,
   'tutup-shift': TutupShift,
   riwayat: Riwayat,

@@ -1,0 +1,212 @@
+import * as THREE from 'three';
+import { buildSack } from './sack3d';
+
+// Area di kiri meja inokulasi (dari foto lantai produksi, folder asset/):
+// 3 hopper biru Silicon FC · Mangan · Silicon FCD, timbangan beroda + pallet biru di depan hopper FC,
+// dan 1 karung Silicon FC + 1 karung Silicon FCD. Satuan meter, sisi operator ke +z (sama dengan meja).
+
+export const HOPPERS = [
+  { id: 'fc', label: ['SILICON', 'FC'], x: -8.0, tall: false, mesh: 'small', labelX: -.42 },
+  { id: 'mangan', label: ['MANGAN'], x: -6.65, tall: true, mesh: 'door', labelX: -.42 },
+  { id: 'fcd', label: ['SILICON', 'FCD'], x: -5.3, tall: true, mesh: 'narrow', labelX: .42 },
+];
+export const SCALE_POS = [-8.25, 1.55];
+export const SACK_POS = { fc: [-9.05, .75], fcd: [-4.3, .75] };
+export const AREA_CENTER_X = -3.0; // tengah area + meja + material curah
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+export function buildAreaModel(root) {
+  const blue = new THREE.MeshStandardMaterial({ color: 0x2f5f95, metalness: .35, roughness: .6, side: THREE.DoubleSide });
+  const blueDark = new THREE.MeshStandardMaterial({ color: 0x24496f, metalness: .35, roughness: .65 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0x5b6670, metalness: .6, roughness: .5, side: THREE.DoubleSide });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xd9b23a, metalness: .3, roughness: .55 });
+  const inox = new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: .85, roughness: .3 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: .9 });
+
+  function box(w, h, d, mat, x, y, z, parent) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+  }
+  // corong persegi terbuka: setengah lebar atas/bawah (sumbu x), kedalaman z = lebar × kz
+  function frustum(aTop, aBot, h, kz, mat, x, y, z, parent) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(aTop * Math.SQRT2, aBot * Math.SQRT2, h, 4, 1, true), mat);
+    m.rotation.y = Math.PI / 4; m.castShadow = true;
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.z = kz; g.add(m); parent.add(g); return g;
+  }
+  // tumpukan bongkahan silikon/mangan
+  function lumps(n, size, color, place, parent, seed) {
+    const r = mulberry32(seed);
+    const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(size, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: .55, roughness: .45 }), n);
+    const d = new THREE.Object3D(), base = new THREE.Color(color), col = new THREE.Color();
+    for (let k = 0; k < n; k++) {
+      d.position.set(...place(r)); d.rotation.set(r() * 6.3, r() * 6.3, r() * 6.3);
+      d.scale.set(.7 + r() * .6, .6 + r() * .5, .7 + r() * .6); d.updateMatrix(); inst.setMatrixAt(k, d.matrix);
+      inst.setColorAt(k, col.copy(base).multiplyScalar(.7 + r() * .55));
+    }
+    inst.castShadow = true; parent.add(inst); return inst;
+  }
+
+  const meshMat = (w, h) => new THREE.MeshStandardMaterial({ metalness: .5, roughness: .6, map: canvasTex(Math.round(w * 400), Math.round(h * 400), (g, cw, ch) => {
+    g.fillStyle = '#20262b'; g.fillRect(0, 0, cw, ch); g.strokeStyle = '#7a858d'; g.lineWidth = 3;
+    for (let i = -ch; i < cw; i += 18) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + ch, ch); g.stroke(); g.beginPath(); g.moveTo(i + ch, 0); g.lineTo(i, ch); g.stroke(); }
+  }) });
+
+  // ---------- hopper ----------
+  const W = 1.3, D = 1.2, HX = W / 2, HZ = D / 2, BOX0 = 1.3, BOX1 = 1.95;
+  function hopper(h, seed) {
+    const g = new THREE.Group(); g.position.x = h.x; root.add(g);
+    // kaki & rangka
+    for (const x of [-HX + .03, HX - .03]) for (const z of [-HZ + .03, HZ - .03]) box(.06, BOX1, .06, blue, x, BOX1 / 2, z, g);
+    for (const y of [.35, BOX0, BOX1]) {
+      box(W, .05, .05, blueDark, 0, y, -HZ + .03, g);
+      for (const x of [-HX + .03, HX - .03]) box(.05, .05, D, blueDark, x, y, 0, g);
+    }
+    box(W, .05, .05, blueDark, 0, BOX0, HZ - .03, g);
+    // kotak atas: panel belakang, samping, depan + rangka pembagi
+    const bh = BOX1 - BOX0, by = (BOX0 + BOX1) / 2;
+    box(W - .02, bh, .02, blue, 0, by, -HZ + .01, g);
+    for (const x of [-HX + .01, HX - .01]) box(.02, bh, D - .02, blue, x, by, 0, g);
+    box(W - .02, bh, .02, blue, 0, by, HZ - .01, g);
+    for (const x of [-.24, .24]) box(.04, bh, .03, blueDark, x, by, HZ + .005, g);
+    box(W - .04, .04, .03, blueDark, 0, 1.62, HZ + .005, g);
+    box(W, .05, .06, blueDark, 0, BOX1, HZ - .01, g);
+    // jendela kawat
+    const [mw, mh, my] = h.mesh === 'door' ? [.42, .56, 1.6] : h.mesh === 'narrow' ? [.34, .5, 1.58] : [.36, .2, 1.83];
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), meshMat(mw, mh));
+    mesh.position.set(0, my, HZ + .022); g.add(mesh);
+    if (h.mesh === 'small') { // FC: jendela kecil + kaca intip bulat
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(.06, 24), new THREE.MeshStandardMaterial({ color: 0x0b1520, metalness: .9, roughness: .15 }));
+      glass.position.set(0, 1.42, HZ + .022); g.add(glass);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.065, .012, 8, 24), inox); ring.position.copy(glass.position); g.add(ring);
+    }
+    if (h.mesh === 'door') { // Mangan: pita hijau-merah di atas pintu
+      const tag = canvasTex(64, 16, gg => { gg.fillStyle = '#2e8b4a'; gg.fillRect(0, 0, 32, 16); gg.fillStyle = '#c8352c'; gg.fillRect(32, 0, 32, 16); });
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(.2, .04), new THREE.MeshBasicMaterial({ map: tag })); p.position.set(0, 1.91, HZ + .03); g.add(p);
+    }
+    // corong kecil miring kiri-kanan
+    for (const x of [-.44, .44]) {
+      box(.2, .16, .14, blueDark, x, 1.78, HZ + .06, g).rotation.x = -.35;
+      box(.17, .01, .12, plate, x, 1.72, HZ + .08, g).rotation.x = -.35;
+    }
+    // tulisan stensil
+    const lab = canvasTex(256, 160, (gg, w) => {
+      gg.fillStyle = '#e9edf0'; gg.font = 'bold 54px Arial, sans-serif'; gg.textAlign = 'center';
+      h.label.forEach((t, k) => gg.fillText(t, w / 2, 62 + k * 62 + (h.label.length === 1 ? 30 : 0)));
+    });
+    const lp = new THREE.Mesh(new THREE.PlaneGeometry(.38, .24), new THREE.MeshBasicMaterial({ map: lab, transparent: true, depthWrite: false, color: 0xbfc6cc }));
+    lp.position.set(h.labelX, 1.46, HZ + .021); g.add(lp);
+    // limas bawah (ke mulut keluaran) + corong atas
+    frustum(HX, .17, BOX0 - .98, D / W, blue, 0, (BOX0 + .98) / 2, 0, g);
+    if (h.tall) {
+      frustum(.7, .5, .55, D / W, blue, 0, BOX1 + .275, 0, g);
+      for (const x of [-.36, .36]) box(.06, .95, .06, blue, x, BOX1 + .47, HZ - .15, g);
+      box(1.2, .03, 1.0, blue, 0, 2.86, .05, g).rotation.x = .28;
+      box(.5, .3, .02, plate, 0, 2.3, .4, g); // mulut pengisian
+    } else {
+      frustum(.72, .62, .3, D / W, blue, 0, BOX1 + .15, 0, g);
+      lumps(60, .04, 0x8a949c, r => [(r() - .5) * 1.2, BOX1 + .2 + r() * .05, (r() - .5) * 1.05], g, seed + 1);
+    }
+    // baki keluaran miring berisi bongkahan
+    const TZ0 = .3, TZ1 = .95, TY0 = .97, TY1 = .77, TW = .62;
+    const side = new THREE.Shape([[TZ0, TY0], [TZ1, TY1], [1.07, .9], [1.0, .97], [TZ0, 1.2]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const sideGeo = new THREE.ExtrudeGeometry(side, { depth: .015, bevelEnabled: false });
+    for (const x of [-TW, TW + .015]) { const s = new THREE.Mesh(sideGeo, plate); s.rotation.y = -Math.PI / 2; s.position.x = x; s.castShadow = true; g.add(s); }
+    const slope = Math.atan2(TY0 - TY1, TZ1 - TZ0), len = Math.hypot(TZ1 - TZ0, TY0 - TY1);
+    box(TW * 2, .015, len, plate, 0, (TY0 + TY1) / 2, (TZ0 + TZ1) / 2, g).rotation.x = slope;
+    box(TW * 2, .16, .015, plate, 0, .83, 1.01, g).rotation.x = -.55;
+    box(TW * 2, .25, .015, plate, 0, 1.08, TZ0, g);
+    lumps(300, .036, h.id === 'mangan' ? 0x7d7a76 : 0xa3acb4, r => {
+      const u = Math.pow(r(), 1.4); // lebih menumpuk di belakang (dekat mulut hopper)
+      return [(r() - .5) * (TW * 2 - .08), TY0 - (TY0 - TY1) * u + .03 + (1 - u) * .1 * r(), TZ0 + .04 + (TZ1 - TZ0 - .02) * u];
+    }, g, seed);
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(.007, .007, .75, 6), inox);
+    hook.rotation.set(Math.PI / 2 - .25, 0, .6); hook.position.set(.05, .98, .6); g.add(hook);
+    // limas kecil di bawah baki + laci pembuangan beroda
+    frustum(.42, .1, .3, .7, blue, 0, .62, .55, g);
+    box(.9, .2, .62, plate, 0, .2, .52, g);
+    box(.84, .01, .56, rubber, 0, .305, .52, g);
+    box(.25, .02, .03, inox, 0, .22, .84, g);
+    for (const x of [-.38, .38]) for (const z of [.27, .78]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .03, 14), rubber); w.rotation.z = Math.PI / 2; w.position.set(x, .045, z); g.add(w);
+    }
+  }
+  HOPPERS.forEach((h, i) => hopper(h, 31 + i * 7));
+
+  // ---------- timbangan beroda + pallet biru ----------
+  const cart = new THREE.Group(); cart.position.set(SCALE_POS[0], 0, SCALE_POS[1]); root.add(cart);
+  const CW = .38, CD = .3, CT = .62;
+  for (const x of [-CW, CW]) for (const z of [-CD, CD]) {
+    box(.035, CT - .08, .035, yellow, x, .08 + (CT - .08) / 2, z, cart);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .025, 14), rubber); w.rotation.z = Math.PI / 2; w.position.set(x, .04, z); cart.add(w);
+    box(.03, .03, .03, inox, x, .085, z, cart);
+  }
+  for (const y of [.2, CT]) {
+    for (const z of [-CD, CD]) box(CW * 2, .035, .035, yellow, 0, y, z, cart);
+    for (const x of [-CW, CW]) box(.035, .035, CD * 2, yellow, x, y, 0, cart);
+  }
+  box(CW * 2 - .04, .01, CD * 2 - .04, plate, 0, .21, 0, cart);
+  lumps(25, .03, 0x8a949c, r => [(r() - .5) * .6, .24, (r() - .5) * .45], cart, 5);
+  // timbangan platform
+  box(.5, .08, .46, plate, 0, CT + .06, 0, cart);
+  box(.48, .015, .44, inox, 0, CT + .108, 0, cart);
+  // keranjang hijau di atas timbangan
+  const green = new THREE.MeshStandardMaterial({ color: 0x2f9a4e, roughness: .6 });
+  const CB = CT + .116, KW = .23, KD = .17, KH = .17;
+  box(KW * 2, .012, KD * 2, new THREE.MeshStandardMaterial({ color: 0x9fb3a5, roughness: .8 }), 0, CB + .006, 0, cart);
+  for (const z of [-KD, KD]) box(KW * 2 + .02, KH, .015, green, 0, CB + KH / 2, z, cart);
+  for (const x of [-KW, KW]) box(.015, KH, KD * 2, green, x, CB + KH / 2, 0, cart);
+  // tiang indikator + kepala display
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .85, 12), inox); col.position.set(.2, CT + .5, -.25); col.castShadow = true; cart.add(col);
+  const head = new THREE.Group(); head.position.set(.2, CT + .98, -.2); head.rotation.x = -.35; cart.add(head);
+  box(.34, .14, .2, new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: .45 }), 0, 0, 0, head);
+  const disp = canvasTex(256, 96, gg => {
+    gg.fillStyle = '#0a0f0c'; gg.fillRect(0, 0, 256, 96); gg.fillStyle = '#39ff6a'; gg.font = 'bold 60px monospace'; gg.textAlign = 'center'; gg.fillText('0.00', 128, 70);
+  });
+  const dp = new THREE.Mesh(new THREE.PlaneGeometry(.2, .075), new THREE.MeshBasicMaterial({ map: disp })); dp.position.set(-.03, .01, .101); head.add(dp);
+  // tiang dorong kuning dengan gagang T hijau
+  box(.035, .55, .035, yellow, CW, CT + .27, .05, cart);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .32, 10), new THREE.MeshStandardMaterial({ color: 0x1f9a62, roughness: .5 }));
+  handle.rotation.x = Math.PI / 2; handle.position.set(CW, CT + .55, .05); cart.add(handle);
+  // rak kawat samping kiri + pallet biru berdiri
+  const wire = new THREE.MeshStandardMaterial({ color: 0xa8aeb2, metalness: .7, roughness: .4 });
+  for (const z of [-.26, .26]) for (const y of [.1, .55]) box(.16, .012, .012, wire, -CW - .08, y, z, cart);
+  for (const z of [-.26, .26]) box(.012, .45, .012, wire, -CW - .16, .325, z, cart);
+  for (const y of [.1, .55]) box(.012, .012, .52, wire, -CW - .16, y, 0, cart);
+  const palTex = canvasTex(256, 256, (gg, w, h) => {
+    gg.fillStyle = '#2e6fd0'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#163a73';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) gg.fillRect(24 + i * 76, 20 + j * 60, 56, 40);
+    gg.fillStyle = 'rgba(255,255,255,.25)'; gg.fillRect(0, 0, 10, h);
+  });
+  box(.1, .55, .5, new THREE.MeshStandardMaterial({ map: palTex, roughness: .35, metalness: .1 }), -CW - .09, .4, 0, cart).rotation.z = .08;
+
+  // ---------- karung Silicon FC & FCD ----------
+  for (const id of ['fc', 'fcd']) {
+    const tex = canvasTex(512, 768, (gg, w, h) => {
+      gg.fillStyle = '#e7e4da'; gg.fillRect(0, 0, w, h);
+      gg.strokeStyle = 'rgba(0,0,0,.05)'; for (let y = 0; y < h; y += 6) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(w, y); gg.stroke(); }
+      gg.fillStyle = id === 'fc' ? '#1f4f8f' : '#a3262a'; gg.fillRect(40, 150, w - 80, 10); gg.fillRect(40, 470, w - 80, 10);
+      gg.textAlign = 'center'; gg.font = 'bold 84px Arial, sans-serif'; gg.fillText('SILICON', w / 2, 290);
+      gg.font = 'bold 120px Arial, sans-serif'; gg.fillText(id.toUpperCase(), w / 2, 420);
+      gg.fillStyle = '#333'; gg.font = 'bold 40px Arial, sans-serif'; gg.fillText('NETTO 25 KG', w / 2, 580);
+    });
+    const s = buildSack('default', tex);
+    s.position.set(SACK_POS[id][0], 0, SACK_POS[id][1]); s.rotation.y = id === 'fc' ? .35 : -.35; root.add(s);
+  }
+
+  return {
+    tags: [
+      { text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
+      { text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },
+      { text: 'Silicon FCD', pos: [HOPPERS[2].x, 3.05, .3] },
+      { text: 'Timbangan', pos: [SCALE_POS[0], 1.85, SCALE_POS[1]] },
+      { text: 'Karung Silicon FC', pos: [SACK_POS.fc[0], .85, SACK_POS.fc[1]] },
+      { text: 'Karung Silicon FCD', pos: [SACK_POS.fcd[0], .85, SACK_POS.fcd[1]] },
+    ],
+  };
+}

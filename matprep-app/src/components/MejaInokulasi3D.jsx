@@ -5,6 +5,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
+import { buildAreaModel, AREA_CENTER_X } from '../lib/areaModel';
 
 const IDX = Object.fromEntries(ITEMS.map((c, i) => [c.material, i]));
 const where = i => ITEMS[i].where ?? (i < 3 ? `Box kiri depan · kompartemen ${i + 1}` : `Hopper depan no. ${i - 2}`);
@@ -25,7 +26,8 @@ function levels(lines, stokMinimum, kapasitas, mode) {
 }
 
 // ---------- scene (dibangun sekali per mount) ----------
-function buildScene(view, onPick) {
+// area: tambah hopper Silicon FC/Mangan/FCD, timbangan & karung di kiri meja (halaman Area 3D)
+function buildScene(view, onPick, area) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -41,11 +43,11 @@ function buildScene(view, onPick) {
   scene.background = new THREE.Color(0x111518); scene.fog = new THREE.Fog(0x111518, 14, 30);
   const camera = new THREE.PerspectiveCamera(40, 1, .05, 60);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = 1; controls.maxDistance = 15;
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = 1; controls.maxDistance = area ? 26 : 15;
 
   scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x3a3530, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(3, 6, 5); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); sun.shadow.bias = -.0005; scene.add(sun);
+  sun.shadow.mapSize.set(2048, 2048); const sh = area ? 10 : 5; Object.assign(sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh }); sun.shadow.bias = -.0005; scene.add(sun);
   const back = new THREE.DirectionalLight(0xffd2a0, .6); back.position.set(-4, 3, -5); scene.add(back);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1b2125, roughness: .95 }));
@@ -54,6 +56,12 @@ function buildScene(view, onPick) {
 
   const { lids, fills, updateFill, setSacks, bagG, binFront, LAYERS, dims } = buildMejaModel(scene);
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L, BZ } = dims;
+  if (area) for (const t of buildAreaModel(scene).tags) {
+    const el = document.createElement('div');
+    el.className = 'whitespace-nowrap rounded-[3px] bg-iron-950/85 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-paper group-data-[narrow=true]:hidden';
+    el.textContent = t.text;
+    const o = new CSS2DObject(el); o.position.set(...t.pos); scene.add(o);
+  }
 
   // volume klik, outline, label
   const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
@@ -80,14 +88,15 @@ function buildScene(view, onPick) {
   };
 
   // kamera
-  const CAMS = {
+  const ax = area ? AREA_CENTER_X : 0, span = area ? 1.95 : 1; // area: geser ke tengah & mundur
+  const CAMS = Object.fromEntries(Object.entries({
     overview: [[0, 4.4, 3.0], [0, .9, -.15]],
     front: [[0, 1.75, 4.4], [0, 1.0, 0]],
     back: [[0, 2.1, -4.4], [0, 1.05, -.3]],
     top: [[0, 4.7, .3], [0, .9, -.05]],
-  };
+  }).map(([k, [p, t]]) => [k, [[p[0] + ax, p[1], p[2]], [t[0] + ax, t[1] + (area ? .3 : 0), t[2]]]]));
   const fit = ([p, t]) => {
-    const k = Math.max(1, 1.75 / camera.aspect) * 1.3; // meja + material curah di kiri-kanan
+    const k = Math.max(1, 1.75 * span / camera.aspect) * 1.3; // meja + material curah di kiri-kanan
     return [new THREE.Vector3(...p).sub(new THREE.Vector3(...t)).multiplyScalar(k).add(new THREE.Vector3(...t)).toArray(), t];
   };
   let tween = null;
@@ -195,7 +204,7 @@ function Toggle({ on, onClick, children }) {
 }
 
 // lines: [{ material, sisaStok, totalTepat, bonFinal, bonFinalOverride }]
-export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre' }) {
+export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre', area = false }) {
   const viewRef = useRef(null);
   const apiRef = useRef(null);
   const [sel, setSel] = useState(null);
@@ -207,10 +216,10 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   const lv = levels(lines, stokMinimum, kapasitas, mode);
 
   useEffect(() => {
-    const api = buildScene(viewRef.current, i => setSel(ITEMS[i].material));
+    const api = buildScene(viewRef.current, i => setSel(ITEMS[i].material), area);
     apiRef.current = api;
     return () => { api.dispose(); apiRef.current = null; };
-  }, []);
+  }, [area]);
 
   useEffect(() => {
     apiRef.current?.select(IDX[sel] ?? -1);
@@ -224,7 +233,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div ref={viewRef} className="relative h-[420px] overflow-hidden rounded-[4px] border border-white/[0.09] md:h-[500px]">
+      <div ref={viewRef} className={`relative overflow-hidden rounded-[4px] border border-white/[0.09] ${area ? 'h-[480px] md:h-[640px]' : 'h-[420px] md:h-[500px]'}`}>
         <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap gap-1.5">
           {CAM_BTNS.map(([k, label]) => (
             <Toggle key={k} on={false} onClick={() => apiRef.current?.cam(k)}>{label}</Toggle>
@@ -245,7 +254,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
         </div>
       </div>
 
-      <ul className="flex max-h-[500px] flex-col gap-1 overflow-auto">
+      <ul className={`flex ${area ? 'max-h-[640px]' : 'max-h-[500px]'} flex-col gap-1 overflow-auto`}>
         {lines.map(l => {
           const v = lv[l.material];
           const ci = IDX[l.material];
