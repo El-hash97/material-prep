@@ -46,7 +46,7 @@ function buildScene(view, onPick, area, onSim) {
   scene.background = new THREE.Color(0x111518); scene.fog = new THREE.Fog(0x111518, 14, 30);
   const camera = new THREE.PerspectiveCamera(40, 1, .05, 60);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = area ? 1.5 : 1; controls.maxDistance = area ? 13 : 15; // area: zoom out dibatasi supaya kamera tidak terlalu jauh
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = area ? 1.5 : 1; controls.maxDistance = area ? 13 : 8; // zoom out dibatasi supaya kamera tidak terlalu jauh
 
   scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x3a3530, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(3, 6, 5); sun.castShadow = true;
@@ -156,8 +156,9 @@ function buildScene(view, onPick, area, onSim) {
   const ro = new ResizeObserver(resize); ro.observe(view); resize();
   { const [p, t] = fit(CAMS.overview); camera.position.set(...p); controls.target.set(...t); }
   if (sim) runSim(0);
-  // area: titik pusat kamera tidak bisa digeser keluar dari area kerja
-  const TMIN = new THREE.Vector3(-11.5, 0, -1.5), TMAX = new THREE.Vector3(2.5, 2.5, 5.5), tPrev = new THREE.Vector3();
+  // titik pusat kamera tidak bisa digeser keluar dari area kerja (area) / sekitar meja
+  const TMIN = area ? new THREE.Vector3(-11.5, 0, -1.5) : new THREE.Vector3(-3, 0, -1.5);
+  const TMAX = area ? new THREE.Vector3(2.5, 2.5, 5.5) : new THREE.Vector3(3, 2, 1.5), tPrev = new THREE.Vector3();
 
   let lidsOpen = true;
   const timer = new THREE.Timer();
@@ -176,7 +177,7 @@ function buildScene(view, onPick, area, onSim) {
       camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null;
     }
     controls.update();
-    if (area) { tPrev.copy(controls.target); controls.target.clamp(TMIN, TMAX); camera.position.add(tPrev.subVectors(controls.target, tPrev)); }
+    { tPrev.copy(controls.target); controls.target.clamp(TMIN, TMAX); camera.position.add(tPrev.subVectors(controls.target, tPrev)); }
     renderer.render(scene, camera); labelR.render(scene, camera);
   });
 
