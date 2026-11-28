@@ -6,7 +6,7 @@ import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
 import { buildAreaModel, AREA_CENTER_X, FESI_X, CARBON_AT } from '../lib/areaModel';
-import { createAreaSim, hopperName, SIM_LOOP, STEPS } from '../lib/areaSim';
+import { createAreaSim, hopperName } from '../lib/areaSim';
 
 const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -69,9 +69,9 @@ function buildScene(view, onPick, area, onSim) {
     if (t.id) hopTags[t.id] = el;
     const o = new CSS2DObject(el); o.position.set(...t.pos); (t.parent ?? scene).add(o);
   }
-  // simulasi alur material (Area 3D): berulang terus; simRun = jalan/jeda, follow = kamera ikut langkah
-  const sim = area ? createAreaSim(scene, { dims, setScale }, areaModel) : null;
-  let simT = area ? 0 : null, simRun = area && !REDUCED, follow = false, simKey = '', simPhase = null, simUsed = {};
+  // simulasi alur material, berulang terus (meja saja: penimbangan per kompartemen); simRun = jalan/jeda, follow = kamera ikut langkah
+  const sim = createAreaSim(scene, { dims, setScale }, areaModel);
+  let simT = 0, simRun = !REDUCED, follow = false, simKey = '', simPhase = null, simUsed = {};
   const SIM_CAM = {
     meja: [[-.6, 3.1, 3.6], [-1.0, 1.0, -.1]],
     hopper: [[-6.8, 4.8, 5.4], [-6.9, .8, .6]], // dari atas tumpukan carbon
@@ -82,8 +82,8 @@ function buildScene(view, onPick, area, onSim) {
     const s = sim.apply(t); simUsed = s.used;
     for (const [id, el] of Object.entries(hopTags)) el.textContent = s.hop[id] ? `${hopperName(id)} −${fmtNum(s.hop[id])} kg` : hopperName(id);
     const key = JSON.stringify([s.step, s.used, s.hop, s.fin]);
-    if (key !== simKey) { simKey = key; onSim(t < 0 ? null : s); }
-    if (s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (follow) flyTo(...SIM_CAM[s.phase]); }
+    if (key !== simKey) { simKey = key; onSim(t < 0 ? null : { ...s, n: sim.steps.length }); }
+    if (area && s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (follow) flyTo(...SIM_CAM[s.phase]); }
   }
 
   // volume klik, outline, label
@@ -155,7 +155,7 @@ function buildScene(view, onPick, area, onSim) {
   }
   const ro = new ResizeObserver(resize); ro.observe(view); resize();
   { const [p, t] = fit(CAMS.overview); camera.position.set(...p); controls.target.set(...t); }
-  if (sim) runSim(0);
+  runSim(0);
   // titik pusat kamera tidak bisa digeser keluar dari area kerja (area) / sekitar meja
   const TMIN = area ? new THREE.Vector3(-11.5, 0, -1.5) : new THREE.Vector3(-3, 0, -1.5);
   const TMAX = area ? new THREE.Vector3(2.5, 2.5, 5.5) : new THREE.Vector3(3, 2, 1.5), tPrev = new THREE.Vector3();
@@ -171,7 +171,7 @@ function buildScene(view, onPick, area, onSim) {
     if (!onScreen || document.hidden) return;
     const dt = Math.min(timer.getDelta(), .05);
     for (const l of lids) { const target = lidsOpen ? l.open : 0; l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
-    if (simT !== null && simRun) { simT += dt; if (simT >= SIM_LOOP) simT = 0; runSim(simT); }
+    if (simRun) { simT += dt; if (simT >= sim.loop) simT = 0; runSim(simT); }
     if (tween) {
       tween.t = Math.min(1, tween.t + dt / .9); const k = 1 - Math.pow(1 - tween.t, 3);
       camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null;
@@ -249,13 +249,13 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   const [lidsOpen, setLidsOpen] = useState(true);
   const [tagsOn, setTagsOn] = useState(true);
   const [xray, setXray] = useState(false);
-  const [simOn, setSimOn] = useState(area && !REDUCED);
+  const [simOn, setSimOn] = useState(!REDUCED);
   const [followOn, setFollowOn] = useState(false);
   const [simState, setSimState] = useState(null);
 
   const showPlan = mode === 'plan';
   // simulasi: stok yang tampil = stok tersimpan − pemakaian simulasi (data tidak diubah)
-  const shown = simState ? lines.map(l => (simState.used[l.material] ? { ...l, sisaStok: Math.max(0, l.sisaStok - simState.used[l.material]) } : l)) : lines;
+  const shown = area && simState ? lines.map(l => (simState.used[l.material] ? { ...l, sisaStok: Math.max(0, l.sisaStok - simState.used[l.material]) } : l)) : lines;
   const lv = levels(shown, stokMinimum, kapasitas, mode);
 
   useEffect(() => {
@@ -286,14 +286,14 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
           </Toggle>
           <Toggle on={tagsOn} onClick={() => { setTagsOn(!tagsOn); apiRef.current?.setTags(!tagsOn); }}>Label</Toggle>
           <Toggle on={xray} onClick={() => { setXray(!xray); apiRef.current?.setXray(!xray); }}>Tembus pandang</Toggle>
-          {area && <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.play(!simOn); }}>{simOn ? 'Jeda animasi' : 'Jalankan animasi'}</Toggle>}
+          <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.play(!simOn); }}>{simOn ? 'Jeda animasi' : 'Jalankan animasi'}</Toggle>
           {area && <Toggle on={followOn} onClick={() => { setFollowOn(!followOn); apiRef.current?.follow(!followOn); }}>Kamera ikut alur</Toggle>}
         </div>
-        {area && simState && (
+        {simState && (
           <div role="status" aria-live="polite" className="absolute left-2 top-11 z-10 max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
-            <div className="font-semibold text-signal">Simulasi{simOn ? '' : ' (jeda)'} · langkah {Math.min(simState.step + 1, STEPS.length)}/{STEPS.length}</div>
+            <div className="font-semibold text-signal">{area ? 'Simulasi' : 'Animasi penimbangan'}{simOn ? '' : ' (jeda)'} · langkah {Math.min(simState.step + 1, simState.n)}/{simState.n}</div>
             <div className="text-paper">{simState.label}</div>
-            <div className="mt-0.5 text-steel-faint">Hanya tampilan: data stok tidak diubah.</div>
+            <div className="mt-0.5 text-steel-faint">{area ? 'Hanya tampilan: data stok tidak diubah.' : 'Contoh alur, stok tidak ikut berubah.'}</div>
           </div>
         )}
         <div className="absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-[3px] border border-white/[0.09] bg-iron-950/85 px-2.5 py-1.5 text-[11px] text-steel-dim">

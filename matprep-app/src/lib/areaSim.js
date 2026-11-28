@@ -6,7 +6,7 @@ import { COMP } from './mejaModel';
 // apply(t) adalah fungsi murni dari waktu: setiap frame semua posisi & jumlah dihitung ulang dari t, tanpa state antar-frame.
 // Tidak menulis ke data: pemakaian hanya dikurangkan dari stok yang ditampilkan.
 // ponytail: dosis tetap untuk demo, ganti dengan bon shift aktif kalau simulasi harus mengikuti data nyata.
-export const STEPS = [
+const AREA_STEPS = [
   { kind: 'meja', material: 'LMC', kg: 1.2 },
   { kind: 'meja', material: 'Ultraseed CE Inoculant', kg: .9 },
   { kind: 'meja', material: 'Mg Denodule', kg: 1.6 },
@@ -18,9 +18,13 @@ export const STEPS = [
   { kind: 'carbon', material: 'Carbon', kg: 25 },
   { kind: 'dolly' }, // dolly didorong ke meja, karung diturunkan, kembali ke lorong
 ];
+// Meja saja (Dashboard, Buat Bon): satu penimbangan per kompartemen, kiri→kanan
+export const MEJA_STEPS = [
+  ['LMC', 1.2], ['Inocarb', .5], ['Antimon (Sb)', .03], ['Mg Denodule', 1.6], ['Ultraseed CE Inoculant', .9],
+  ['Sn', .08], ['Cu', .4], ['Superseed', .7], ['Mg Lamet', 1.4],
+].map(([material, kg]) => ({ kind: 'meja', material, kg }));
 const D = 4; // detik per langkah
-export const SIM_END = STEPS.length * D;
-export const SIM_LOOP = SIM_END + 2; // jeda sebelum siklus berikutnya (animasi berulang terus)
+const PAUSE = 2; // jeda sebelum siklus berikutnya (animasi berulang terus)
 const T_MOVE = 1.2, T_READ = .8, T_DONE = 2.2, T_OFF = 3.0, T_SACK = 1.8;
 const T_GO = 1.6, T_UNLOAD = 2.0, T_BACK = 2.4; // dolly: berangkat, turunkan karung, pulang
 const HOP_TAKE = .3; // bagian bongkahan baki yang hilang per penimbangan
@@ -38,9 +42,11 @@ export function stepLabel(s) {
   return `Carbon: 1 karung (${s.kg} kg) dari tumpukan ke dolly`;
 }
 
-// meja: { dims, setScale } dari buildMejaModel; area: hasil buildAreaModel
+// meja: { dims, setScale } dari buildMejaModel; area: hasil buildAreaModel, atau null = meja saja (MEJA_STEPS)
+// hasil: { apply, steps, end (detik langkah terakhir selesai), loop (panjang satu siklus) }
 export function createAreaSim(scene, meja, area) {
   const { cx, TOP, scaleX } = meja.dims;
+  const STEPS = area ? AREA_STEPS : MEJA_STEPS, SIM_END = STEPS.length * D;
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: .85, roughness: .3 });
 
   // pembawa material meja: baki kecil inox + isi berwarna material
@@ -55,8 +61,8 @@ export function createAreaSim(scene, meja, area) {
   scoop.castShadow = true; scoop.visible = false; scene.add(scoop);
 
   // pembawa carbon: satu karung; karung yang sudah sampai tampil di atas dolly
-  const sack = new THREE.Mesh(area.sackGeo, area.sackWhite); sack.castShadow = true; sack.visible = false; scene.add(sack);
-  const extra = DOLLY_EXTRA.map(([x, y, z, ry]) => {
+  const sack = new THREE.Mesh(area?.sackGeo, area?.sackWhite); sack.castShadow = true; sack.visible = false; if (area) scene.add(sack);
+  const extra = !area ? [] : DOLLY_EXTRA.map(([x, y, z, ry]) => {
     const m = new THREE.Mesh(area.sackGeo, area.sackWhite); m.position.set(x, .62 + y, z); m.rotation.y = ry; m.scale.y = 1.15; m.castShadow = true; m.visible = false; area.dolly.add(m); return m;
   });
 
@@ -67,7 +73,7 @@ export function createAreaSim(scene, meja, area) {
   const srcBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xf0a32a }));
   srcBox.visible = false; scene.add(srcBox);
 
-  const lastStack = area.stacks[area.stacks.length - 1];
+  const lastStack = area?.stacks.at(-1);
   const sackTop = k => { // posisi karung teratas tumpukan terakhir setelah k karung diambil
     const ly = Math.floor((lastStack.n - k - 1) / 6);
     return new THREE.Vector3(lastStack.x, .25 + .12 * (ly + .5), CARBON_Z);
@@ -96,7 +102,7 @@ export function createAreaSim(scene, meja, area) {
   let routeFor = -1;
   const shown = { meja: [], area: '' }; // cache teks display: gambar ulang canvas hanya kalau berubah
   const showMeja = (k, text) => { if (shown.meja[k] !== text) { shown.meja[k] = text; meja.setScale(k, text); } };
-  const showArea = text => { if (shown.area !== text) { shown.area = text; area.setScale(text); } };
+  const showArea = text => { if (area && shown.area !== text) { shown.area = text; area.setScale(text); } };
 
   // t < 0: belum mulai (semua kembali penuh)
   function apply(t) {
@@ -114,16 +120,16 @@ export function createAreaSim(scene, meja, area) {
     const fin = t >= SIM_END;
 
     // jumlah di scene
-    for (const h of HOPPERS) {
+    if (area) for (const h of HOPPERS) {
       const n = STEPS.filter((s, j) => s.kind === 'hopper' && s.id === h.id && isDone(j)).length;
       area.trays[h.id].count = Math.round(300 * (1 - HOP_TAKE * n));
     }
-    lastStack.inst.count = lastStack.n - picked;
+    if (area) lastStack.inst.count = lastStack.n - picked;
     const s = STEPS[i], p = paths[i], live = run && !fin;
     // dolly: maju sepanjang kurva, berhenti di meja (karung turun), mundur kembali; gagang tetap di belakang
     const unloaded = fin || (s?.kind === 'dolly' && u >= T_UNLOAD);
     extra.forEach((m, k) => { m.visible = k < arrived && !unloaded; });
-    area.dolly.position.set(DOLLY_POS[0], 0, DOLLY_POS[1]); area.dolly.rotation.y = 0;
+    if (area) { area.dolly.position.set(DOLLY_POS[0], 0, DOLLY_POS[1]); area.dolly.rotation.y = 0; }
     if (live && s.kind === 'dolly') {
       const k = u < T_GO ? u / T_GO : u < T_BACK ? 1 : 1 - (u - T_BACK) / (D - T_BACK);
       const e = ease(clamp01(k)), tan = p.curve.getTangent(Math.min(e, .999));
@@ -159,5 +165,5 @@ export function createAreaSim(scene, meja, area) {
     return { step: i, phase: s?.kind ?? null, used, hop, fin, label: run ? (fin ? 'Siklus selesai · mulai lagi dari awal' : stepLabel(s)) : '' };
   }
   apply(-1);
-  return { apply };
+  return { apply, steps: STEPS, end: SIM_END, loop: SIM_END + PAUSE };
 }
