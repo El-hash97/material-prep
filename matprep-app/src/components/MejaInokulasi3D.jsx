@@ -55,7 +55,7 @@ function buildScene(view, onPick, area, onSim) {
 
   if (!area) buildDeckFloor(scene); // area: lantai deck dibangun oleh buildAreaModel (+ marka lorong)
 
-  const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, setScale, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
+  const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, setScale, receivers, pans, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L } = dims;
   const areaModel = area ? buildAreaModel(scene) : null, hopTags = {};
   if (area) for (const t of areaModel.tags) {
@@ -66,8 +66,8 @@ function buildScene(view, onPick, area, onSim) {
     const o = new CSS2DObject(el); o.position.set(...t.pos); (t.parent ?? scene).add(o);
   }
   // simulasi alur material, berulang terus (meja saja: penimbangan per kompartemen); simRun = jalan/jeda
-  const sim = createAreaSim(scene, { dims, setScale }, areaModel);
-  let simT = 0, simRun = !REDUCED, simKey = '', simPhase = null, simStep = 0, simUsed = {};
+  const sim = createAreaSim(scene, { dims, setScale, receivers, pans }, areaModel);
+  let simT = 0, simRun = !REDUCED, simKey = '', simPhase = null, simStep = 0, simLid = -1, simUsed = {};
   // kamera otomatis: Area 3D ikut langkah simulasi, meja keliling sudut pandang; berhenti 12 dtk setelah disentuh pengguna
   let auto = !REDUCED, idleUntil = performance.now() + 4000, tourT = 0, tourI = 0;
   const busy = () => performance.now() < idleUntil;
@@ -83,7 +83,7 @@ function buildScene(view, onPick, area, onSim) {
     for (const [id, el] of Object.entries(hopTags)) el.textContent = s.hop[id] ? `${hopperName(id)} −${fmtNum(s.hop[id])} kg` : hopperName(id);
     const key = JSON.stringify([s.step, s.used, s.hop, s.fin]);
     if (key !== simKey) { simKey = key; onSim(t < 0 ? null : { ...s, n: sim.steps.length }); }
-    simStep = s.step;
+    simStep = s.step; simLid = s.lid;
     if (area && s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (auto && !busy()) flyTo(...SIM_CAM[s.phase], 2); }
   }
 
@@ -127,7 +127,8 @@ function buildScene(view, onPick, area, onSim) {
   // meja: keliling bergantian dengan close-up kompartemen + timbangan yang sedang menimbang
   const TOUR = ['overview', 'step', 'front', 'step', 'top', 'step', 'back', 'step'];
   const stepCam = () => {
-    const i = COMP.findIndex(c => c.material === sim.steps[simStep]?.material), x = i >= 0 ? cx(i) : 0;
+    const i = COMP.findIndex(c => c.material === sim.steps[simStep]?.material), x0 = i >= 0 ? cx(i) : 0;
+    const sx = dims.scaleX.reduce((b, v) => (Math.abs(v - x0) < Math.abs(b - x0) ? v : b)), x = (x0 + sx) / 2; // kompartemen + timbangannya
     return [[x * .7 + .4, 2.1, 2.3], [x, 1.05, 0]];
   };
   let tween = null;
@@ -178,7 +179,8 @@ function buildScene(view, onPick, area, onSim) {
     timer.update();
     if (!onScreen || document.hidden) return;
     const dt = Math.min(timer.getDelta(), .05);
-    for (const l of lids) { const target = lidsOpen ? l.open : 0; l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
+    for (const [k, l] of lids.entries()) { const target = lidsOpen || k === simLid ? l.open : 0; // simulasi: pintu atas yang dipakai gayung selalu terbuka
+      l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
     if (simRun) { simT += dt; if (simT >= sim.loop) simT = 0; runSim(simT); }
     if (auto && !area && !tween && !busy() && (tourT += dt) > 6) {
       tourT = 0; tourI = (tourI + 1) % TOUR.length;

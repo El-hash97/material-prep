@@ -23,10 +23,15 @@ export const MEJA_STEPS = [
   ['LMC', 1.2], ['Inocarb', .5], ['Antimon (Sb)', .03], ['Mg Denodule', 1.6], ['Ultraseed CE Inoculant', .9],
   ['Sn', .08], ['Cu', .4], ['Superseed', .7], ['Mg Lamet', 1.4],
 ].map(([material, kg]) => ({ kind: 'meja', material, kg }));
-const D = 4; // detik per langkah
+const D = 5; // detik per langkah
 const PAUSE = 2; // jeda sebelum siklus berikutnya (animasi berulang terus)
 const T_MOVE = 1.2, T_READ = .8, T_DONE = 2.2, T_OFF = 3.0, T_SACK = 1.8;
 const T_GO = 1.6, T_UNLOAD = 2.0, T_BACK = 2.4; // dolly: berangkat, turunkan karung, pulang
+// meja: alir ke penampung / ambil dengan gayung, angkat ke timbangan, tuang ke nampan, kembali; sisa waktu = angka tertahan
+const T_FILL = 1.0, T_LIFT = 2.0, T_POUR = 2.8, T_HOME = 3.6;
+const GAYUNG = 3; // kompartemen 0..2 (LMC, Inocarb, Sb): box depan berpintu atas, diambil dengan gayung
+const TILT = -1.2, ROLL = 1.6; // sudut tuang penampung (sumbu x) dan gayung (sumbu z)
+const STREAM = 18;
 const HOP_TAKE = .3; // bagian bongkahan baki yang hilang per penimbangan
 const DOLLY_EXTRA = [[-.28, .38, -.04, .3], [.0, .47, .06, -.2], [-.18, .56, -.02, .6]];
 
@@ -45,15 +50,40 @@ export function stepLabel(s) {
 // meja: { dims, setScale } dari buildMejaModel; area: hasil buildAreaModel, atau null = meja saja (MEJA_STEPS)
 // hasil: { apply, steps, end (detik langkah terakhir selesai), loop (panjang satu siklus) }
 export function createAreaSim(scene, meja, area) {
-  const { cx, TOP, scaleX } = meja.dims;
+  const { cx, W, DECK, scaleX } = meja.dims;
   const STEPS = area ? AREA_STEPS : MEJA_STEPS, SIM_END = STEPS.length * D;
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: .85, roughness: .3 });
 
-  // pembawa material meja: baki kecil inox + isi berwarna material
-  const tray = new THREE.Group(); tray.visible = false; scene.add(tray);
-  tray.add(new THREE.Mesh(new THREE.BoxGeometry(.16, .04, .12), steelMat));
-  const trayFill = new THREE.Mesh(new THREE.BoxGeometry(.14, .02, .1), new THREE.MeshStandardMaterial({ roughness: .9 }));
-  trayFill.position.y = .025; tray.add(trayFill);
+  // meja: material berwarna (dipakai bersama isi penampung, isi gayung, isi nampan, aliran)
+  const matMat = new THREE.MeshStandardMaterial({ roughness: .9 });
+  // isi penampung tiap hopper depan (anak grup penampung, ikut terangkat & miring)
+  const rcvFill = Object.fromEntries(Object.entries(meja.receivers).map(([i, g]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.32, 1, .37), matMat); m.visible = false; g.add(m); return [i, m];
+  }));
+  // isi nampan timbangan
+  const panFill = new THREE.Mesh(new THREE.BoxGeometry(.22, 1, .18), matMat); panFill.visible = false; scene.add(panFill);
+  // gayung: mangkuk setengah bola inox + gagang ke arah operator, origin = pusat mangkuk
+  const gayung = new THREE.Group(); gayung.visible = false; scene.add(gayung);
+  {
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(.065, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: .85, roughness: .3, side: THREE.DoubleSide }));
+    bowl.castShadow = true; gayung.add(bowl);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .3, 8), steelMat);
+    handle.rotation.x = Math.PI / 2 - .35; handle.position.set(0, .05, .2); gayung.add(handle);
+  }
+  const gayungFill = new THREE.Mesh(new THREE.CircleGeometry(.058, 18), matMat); gayungFill.rotation.x = -Math.PI / 2; gayungFill.position.y = -.015; gayung.add(gayungFill);
+  // aliran butiran (dari corong ke penampung, atau dari bibir penampung/gayung ke nampan)
+  const stream = new THREE.InstancedMesh(new THREE.BoxGeometry(.016, .016, .016), matMat, STREAM); stream.visible = false; scene.add(stream);
+  const sd = new THREE.Object3D(), sA = new THREE.Vector3(), sB = new THREE.Vector3(), jit = new THREE.Vector3();
+  function pourStream(a, b, t) {
+    stream.visible = true;
+    for (let k = 0; k < STREAM; k++) {
+      const f = (k / STREAM + t * 2.2) % 1;
+      sd.position.lerpVectors(a, b, f).add(jit.set(Math.sin(k * 12.9) * .008, 0, Math.cos(k * 7.3) * .008));
+      sd.rotation.set(k, k * 2, 0); sd.updateMatrix(); stream.setMatrixAt(k, sd.matrix);
+    }
+    stream.instanceMatrix.needsUpdate = true;
+  }
+  const lipLocal = new THREE.Vector3(0, .12, -.2); // bibir belakang penampung (yang turun saat dimiringkan)
 
   // pembawa hopper: segenggam bongkahan
   const scoop = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.04, 0), new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: .55, roughness: .45 }), 22);
@@ -83,8 +113,13 @@ export function createAreaSim(scene, meja, area) {
   const paths = STEPS.map((s, j) => {
     if (s.kind === 'meja') {
       const i = COMP.findIndex(c => c.material === s.material), x = cx(i);
-      const k = scaleX.reduce((b, sx, q) => (Math.abs(sx - x) < Math.abs(scaleX[b] - x) ? q : b), 0);
-      return { src: new THREE.Vector3(x, TOP + .04, -.3), dst: new THREE.Vector3(scaleX[k], 1.225, .2), arc: .3, scale: k, color: COMP[i].color, box: [x, .92, -.3, .48, .78, .64] };
+      const k = scaleX.reduce((b, sx, q) => (Math.abs(sx - x) < Math.abs(scaleX[b] - x) ? q : b), 0), sx = scaleX[k];
+      const V = (a, b, c) => new THREE.Vector3(a, b, c);
+      if (i < GAYUNG) return { i, scale: k, color: COMP[i].color, gayung: true, rest: V(x, 1.2, .5), dip: V(x, .8, .35),
+        curve: new THREE.CatmullRomCurve3([V(x, .8, .35), V(x, 1.22, .5), V((x + sx) / 2, 1.5, .42), V(sx + .06, 1.34, .195)]), box: [x, .75, .35, W - .02, .42, .7] };
+      // penampung: geser keluar dari bawah corong, naik, berhenti di depan-atas nampan
+      return { i, scale: k, color: COMP[i].color, funnel: V(x, .66, .19),
+        curve: new THREE.CatmullRomCurve3([V(x, DECK, .26), V(x, DECK + .01, .62), V((x + sx) / 2, 1.2, .75), V(sx, 1.46, .42)]), box: [x, .82, .2, W - .02, .62, .5] };
     }
     if (s.kind === 'hopper') {
       const h = hopperOf(s.id);
@@ -107,7 +142,7 @@ export function createAreaSim(scene, meja, area) {
   // t < 0: belum mulai (semua kembali penuh)
   function apply(t) {
     const run = t >= 0, i = run ? Math.min(STEPS.length - 1, Math.floor(t / D)) : -1, u = run ? t - i * D : 0;
-    const isDone = j => run && (j < i || (j === i && u >= (STEPS[j].kind === 'carbon' ? T_SACK : T_DONE)));
+    const isDone = j => run && (j < i || (j === i && u >= (({ carbon: T_SACK, meja: T_POUR })[STEPS[j].kind] ?? T_DONE)));
     const used = {}, hop = {};
     let picked = 0, arrived = 0;
     STEPS.forEach((s, j) => {
@@ -137,15 +172,42 @@ export function createAreaSim(scene, meja, area) {
     }
 
     // pembawa aktif
-    tray.visible = scoop.visible = sack.visible = false;
+    scoop.visible = sack.visible = gayung.visible = stream.visible = panFill.visible = false;
+    for (const [k, g] of Object.entries(meja.receivers)) { g.position.set(cx(+k), DECK, .26); g.rotation.x = 0; rcvFill[k].visible = false; }
     scaleX.forEach((_, k) => showMeja(k, '0.000'));
-    let readout = '0.00';
-    if (live && (s.kind === 'meja' || s.kind === 'hopper') && u < T_OFF) {
-      const obj = s.kind === 'meja' ? tray : scoop;
-      obj.visible = true; obj.position.copy(at(p, clamp01(u / T_MOVE)));
-      if (s.kind === 'meja') trayFill.material.color.setHex(p.color);
-      const w = u < T_MOVE ? 0 : s.kg * ease(clamp01((u - T_MOVE) / T_READ));
-      if (s.kind === 'meja') showMeja(p.scale, w.toFixed(3)); else readout = w.toFixed(2);
+    let readout = '0.00', lid = -1;
+    if (live && s.kind === 'meja') {
+      matMat.color.setHex(p.color);
+      const pan = meja.pans[p.scale];
+      // naik ke posisi tuang (T_FILL..T_LIFT), miring & tuang (T_LIFT..T_POUR), kembali (T_POUR..T_HOME)
+      const go = u < T_LIFT ? ease(clamp01((u - T_FILL) / (T_LIFT - T_FILL))) : u < T_POUR ? 1 : 1 - ease(clamp01((u - T_POUR) / (T_HOME - T_POUR)));
+      const tip = ease(clamp01((u - T_LIFT) / .3)) * (1 - ease(clamp01((u - T_POUR) / .3)));
+      const poured = ease(clamp01((u - T_LIFT - .2) / (T_POUR - T_LIFT - .2))); // bagian yang sudah masuk nampan
+      const pourOn = u > T_LIFT + .2 && u < T_POUR;
+      if (p.gayung) {
+        if (u < T_LIFT) lid = 9 + p.i; // pintu atas box depan terbuka selama gayung masuk (lids: 9 belakang, lalu 3 depan)
+        gayung.visible = u < T_HOME;
+        if (u < .5) gayung.position.lerpVectors(p.rest, p.dip, ease(u / .5));
+        else if (u < T_FILL) gayung.position.copy(p.dip);
+        else gayung.position.copy(p.curve.getPoint(Math.min(go, .999)));
+        gayung.rotation.set(u > .5 && u < T_FILL ? -.4 * Math.sin(Math.PI * (u - .5) / (T_FILL - .5)) : 0, 0, ROLL * tip);
+        gayungFill.visible = u > .7 && poured < 1; gayungFill.scale.setScalar(Math.max(.2, 1 - poured));
+        if (pourOn) pourStream(sA.set(-.06, 0, 0).applyEuler(gayung.rotation).add(gayung.position), sB.copy(pan).setY(pan.y + .01), t);
+      } else {
+        const g = meja.receivers[p.i], f = rcvFill[p.i];
+        const level = u < T_FILL ? ease(u / T_FILL) : 1 - poured;
+        g.position.copy(p.curve.getPoint(Math.min(go, .999))); g.rotation.x = TILT * tip;
+        f.visible = level > .02; f.scale.y = .05 * level; f.position.y = .012 + f.scale.y / 2;
+        if (u < T_FILL) pourStream(p.funnel, sB.set(p.funnel.x, DECK + .015 + .05 * level, .19), t); // aliran dari corong hopper
+        if (pourOn) { g.updateMatrixWorld(); pourStream(g.localToWorld(sA.copy(lipLocal)), sB.copy(pan).setY(pan.y + .01), t); }
+      }
+      panFill.visible = poured > 0;
+      panFill.scale.y = .004 + .022 * poured; panFill.position.copy(pan).setY(pan.y + panFill.scale.y / 2);
+      showMeja(p.scale, (s.kg * poured).toFixed(3)); // angka naik selama material dituang ke nampan
+    }
+    if (live && s.kind === 'hopper' && u < T_OFF) {
+      scoop.visible = true; scoop.position.copy(at(p, clamp01(u / T_MOVE)));
+      readout = (u < T_MOVE ? 0 : s.kg * ease(clamp01((u - T_MOVE) / T_READ))).toFixed(2);
     }
     if (live && s.kind === 'carbon' && u < T_SACK) {
       sack.visible = true; sack.position.copy(at(p, u / T_SACK)); sack.rotation.y = p.ry * ease(u / T_SACK); sack.scale.y = 1.15;
@@ -154,15 +216,15 @@ export function createAreaSim(scene, meja, area) {
 
     // rute + kotak sumber selama langkah berjalan
     const mark = live && u < (s.kind === 'carbon' ? T_SACK : s.kind === 'dolly' ? D : T_OFF);
-    route.visible = srcBox.visible = mark;
+    srcBox.visible = mark; route.visible = mark && s.kind !== 'meja'; // meja: alur terlihat dari animasinya
     if (mark) {
-      if (routeFor !== i) {
+      if (route.visible && routeFor !== i) {
         routeFor = i;
         route.geometry.setFromPoints(Array.from({ length: RN }, (_, k) => at(p, k / (RN - 1)))); route.computeLineDistances();
       }
       const [x, y, z, w, h, d] = p.box; srcBox.position.set(x, y, z); srcBox.scale.set(w, h, d);
     }
-    return { step: i, phase: s?.kind ?? null, used, hop, fin, label: run ? (fin ? 'Siklus selesai · mulai lagi dari awal' : stepLabel(s)) : '' };
+    return { step: i, phase: s?.kind ?? null, used, hop, fin, lid, label: run ? (fin ? 'Siklus selesai · mulai lagi dari awal' : stepLabel(s)) : '' };
   }
   apply(-1);
   return { apply, steps: STEPS, end: SIM_END, loop: SIM_END + PAUSE };

@@ -76,6 +76,7 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
   for (let i = 1; i <= 3; i++) { const x = X0 + W * i; boxMM(x - T / 2, DECK, BZ1, x + T / 2, FTOP, FRONT_L, steel); }
   for (let i = 0; i < 3; i++) makeLid(cx(i), FTOP, FRONT_L, W - .012, FRONT_L - .02, -1, THREE.MathUtils.degToRad(105));
 
+  const receivers = {};
   for (let i = 3; i < N; i++) {
     const x = cx(i), hw = W / 2 - .03;
     boxMM(x - hw, .80, BZ1, x + hw, 1.08, HOP_Z - T, dark);
@@ -83,11 +84,13 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
     boxMM(x - hw - .01, 1.05, HOP_Z - .01, x + hw + .01, 1.085, HOP_Z + .02, teal);
     const fun = new THREE.Mesh(new THREE.CylinderGeometry(hw * Math.SQRT2, .06, .14, 4, 1, true), bright);
     fun.rotation.y = Math.PI / 4; fun.position.set(x, .73, HOP_Z / 2); fun.scale.z = (HOP_Z / 2) / hw; fun.castShadow = true; root.add(fun);
-    const tw = W / 2 - .06, tz0 = .06, tz1 = .46, ty = .67;
-    boxMM(x - tw, DECK, tz0, x + tw, DECK + .012, tz1, dark);
-    boxMM(x - tw, DECK, tz0, x + tw, ty, tz0 + .01, dark); boxMM(x - tw, DECK, tz1 - .01, x + tw, ty, tz1, dark);
-    boxMM(x - tw, DECK, tz0, x - tw + .01, ty, tz1, dark); boxMM(x + tw - .01, DECK, tz0, x + tw, ty, tz1, dark);
-    boxMM(x - .05, ty - .03, tz1, x + .05, ty - .02, tz1 + .04, bright);
+    // penampung di depan hopper: grup (origin = tengah dasar) supaya bisa diangkat & dituang ke nampan timbangan (simulasi)
+    const tw = W / 2 - .06, hz = .2, th = .12;
+    const rcv = new THREE.Group(); rcv.position.set(x, DECK, .26); root.add(rcv); receivers[i] = rcv;
+    boxMM(-tw, 0, -hz, tw, .012, hz, dark, rcv);
+    boxMM(-tw, 0, -hz, tw, th, -hz + .01, dark, rcv); boxMM(-tw, 0, hz - .01, tw, th, hz, dark, rcv);
+    boxMM(-tw, 0, -hz, -tw + .01, th, hz, dark, rcv); boxMM(tw - .01, 0, -hz, tw, th, hz, dark, rcv);
+    boxMM(-.05, th - .03, hz, .05, th - .02, hz + .04, bright, rcv);
   }
   boxMM(X0 + 3 * W, 1.08, BZ1, -X0, 1.11, .46, dark);
 
@@ -107,6 +110,12 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(.14, .035), new THREE.MeshBasicMaterial({ map: t }));
     d.position.set(x, 1.15, .402); root.add(d);
   }
+  // nampan inox di atas tiap timbangan: menampung material yang ditimbang (simulasi mengisi nampan)
+  const pans = scaleX.map(x => {
+    boxMM(x - .12, 1.205, .095, x + .12, 1.211, .295, bright);
+    for (const [a, b, c, d] of [[-.12, .095, .12, .101], [-.12, .289, .12, .295], [-.12, .095, -.114, .295], [.114, .095, .12, .295]]) boxMM(x + a, 1.205, b, x + c, 1.24, d, bright);
+    return new THREE.Vector3(x, 1.211, .195);
+  });
   // angka di display timbangan meja ke-k (simulasi)
   const setScale = (k, text) => { const t = scaleTex[k]; drawDisp(t.image.getContext('2d'), text); t.needsUpdate = true; };
 
@@ -291,7 +300,7 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
   });
 
   return {
-    lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS, setScale,
+    lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS, setScale, receivers, pans,
     dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, scaleX, bulkX: [carbonAt?.[0] ?? CX, fesiX === undefined ? FX : FX - .6], bulkZ: [carbonAt?.[1] ?? BZ, BZ],
       bulkW: [carbonAt?.[2] ?? 1.2, fesiX === undefined ? 1.2 : 2.4], bulkY: [carbonAt ? 1.75 : 1.15, 1.15] },
   };
