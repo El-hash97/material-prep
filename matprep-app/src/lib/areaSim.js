@@ -10,9 +10,9 @@ export const STEPS = [
   { kind: 'meja', material: 'LMC', kg: 1.2 },
   { kind: 'meja', material: 'Ultraseed CE Inoculant', kg: .9 },
   { kind: 'meja', material: 'Mg Denodule', kg: 1.6 },
-  { kind: 'hopper', id: 'fc', kg: 12.5 },
-  { kind: 'hopper', id: 'mangan', kg: 8.4 },
-  { kind: 'hopper', id: 'fcd', kg: 14.2 },
+  { kind: 'hopper', id: 'fc', material: 'Silicon', kg: 12.5 }, // nama material di data stok
+  { kind: 'hopper', id: 'mangan', material: 'Mn', kg: 8.4 },
+  { kind: 'hopper', id: 'fcd', material: 'Silicon FCD', kg: 14.2 },
   { kind: 'carbon', material: 'Carbon', kg: 25 },
   { kind: 'carbon', material: 'Carbon', kg: 25 },
   { kind: 'carbon', material: 'Carbon', kg: 25 },
@@ -100,7 +100,7 @@ export function createAreaSim(scene, meja, area) {
       if (s.kind === 'carbon' && run && j <= i) picked++;
       if (!isDone(j)) return;
       if (s.kind === 'hopper') hop[s.id] = (hop[s.id] ?? 0) + s.kg;
-      else used[s.material] = (used[s.material] ?? 0) + s.kg;
+      used[s.material] = (used[s.material] ?? 0) + s.kg;
       if (s.kind === 'carbon') arrived++;
     });
     const fin = t >= SIM_END;
