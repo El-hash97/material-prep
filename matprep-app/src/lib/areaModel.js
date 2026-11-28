@@ -15,6 +15,8 @@ export const FESI_X = -9.55; // jumbo bag Ferro Silicon pertama, di kiri hopper 
 export const CARBON_Z = 4.8; // bak tumpukan carbon, di seberang hopper (saling berhadapan)
 export const CARBON_AT = [-6.65, 4.8, 4.2]; // [x, z, lebar] volume klik & label stok Carbon (= tumpukan carbon)
 export const DOLLY_POS = [-6.65, 3.0]; // di lorong antara hopper dan tumpukan carbon
+export const DOLLY_DST = [-3.1, 1.0]; // simulasi: dolly didorong ke kiri meja inokulasi
+export const AISLE = [2.25, 3.95]; // z garis marka kuning lorong
 export const AREA_CENTER_X = -4.6; // tengah area + meja
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -59,6 +61,33 @@ export function buildAreaModel(root) {
     g.fillStyle = '#20262b'; g.fillRect(0, 0, cw, ch); g.strokeStyle = '#7a858d'; g.lineWidth = 3;
     for (let i = -ch; i < cw; i += 18) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + ch, ch); g.stroke(); g.beginPath(); g.moveTo(i + ch, 0); g.lineTo(i, ch); g.stroke(); }
   }) });
+
+  // ---------- lantai deck produksi: pelat baja bordes (checker plate) per panel 1,2 m + marka kuning ----------
+  const deckTex = canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#4c5357'; g.fillRect(0, 0, w, w);
+    const r = mulberry32(9);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .05})`; g.fillRect(r() * w, r() * w, 6 + r() * 30, 2 + r() * 8); } // aus & noda
+    const S = 32; // pola bordes: lonjong miring bergantian
+    for (let y = 0; y < w; y += S) for (let x = 0; x < w; x += S) {
+      g.save(); g.translate(x + S / 2, y + S / 2); g.rotate(((x + y) / S) % 2 ? Math.PI / 4 : -Math.PI / 4);
+      g.fillStyle = '#2f3437'; g.beginPath(); g.ellipse(1.5, 1.5, 11, 3, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#8a9296'; g.beginPath(); g.ellipse(0, 0, 11, 3, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    g.strokeStyle = '#1c1f21'; g.lineWidth = 6; g.strokeRect(0, 0, w, w); // sambungan panel
+    g.fillStyle = '#9aa2a6'; for (const [x, y] of [[14, 14], [w - 14, 14], [14, w - 14], [w - 14, w - 14]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+  });
+  deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.repeat.set(40 / 1.2, 40 / 1.2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: deckTex, bumpMap: deckTex, bumpScale: 2, metalness: .35, roughness: .55 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
+  const paint = new THREE.MeshStandardMaterial({ color: 0xe0b321, roughness: .7 });
+  const line = (x0, z0, x1, z1) => box(Math.abs(x1 - x0) || .07, .004, Math.abs(z1 - z0) || .07, paint, (x0 + x1) / 2, .002, (z0 + z1) / 2, root);
+  line(-11.6, AISLE[0], -2.4, AISLE[0]); line(-11.6, AISLE[1], -2.4, AISLE[1]); // lorong hopper ↔ carbon
+  line(-2.4, -1.0, 2.4, -1.0); line(-2.4, 1.4, 2.4, 1.4); line(-2.4, -1.0, -2.4, 1.4); line(2.4, -1.0, 2.4, 1.4); // zona meja
+  const hazard = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#e0b321'; g.fillRect(0, 0, w, h); g.fillStyle = '#16181a'; for (let x = -h; x < w; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h, 0); g.lineTo(x + h, 0); g.fill(); } });
+  hazard.wrapS = THREE.RepeatWrapping; hazard.repeat.x = 8;
+  const hz = new THREE.Mesh(new THREE.PlaneGeometry(8.2, .18), new THREE.MeshStandardMaterial({ map: hazard, roughness: .7 }));
+  hz.rotation.x = -Math.PI / 2; hz.position.set(-6.65, .003, -1.0); root.add(hz); // batas belakang hopper
 
   // ---------- hopper ----------
   const trays = {}; // id hopper -> InstancedMesh bongkahan di baki keluaran (simulasi: count turun)
@@ -277,7 +306,7 @@ export function buildAreaModel(root) {
   return {
     trays, stacks, dolly, setScale, sackGeo, sackWhite, basketY: CB,
     tags: [
-      { text: 'Dolly material', pos: [DOLLY_POS[0], 1.35, DOLLY_POS[1]] },
+      { text: 'Dolly material', pos: [0, 1.35, 0], parent: dolly }, // ikut bergerak bersama dolly
       { id: 'fc', text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
       { id: 'mangan', text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },
       { id: 'fcd', text: 'Silicon FCD', pos: [HOPPERS[2].x, 3.05, .3] },

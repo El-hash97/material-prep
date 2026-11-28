@@ -122,6 +122,18 @@ export function bonToday(shifts, today) {
   };
 }
 
+// Riwayat pemakaian aktual satu material per hari (shift Closed), `days` hari sampai `today`.
+export function materialUsageDaily(shifts, material, today, days = 14) {
+  const kg = s => (s.bonLines ?? []).filter(l => l.material === material).reduce((a, l) => a + (l.pemakaianAktual ?? 0), 0);
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(today, i - (days - 1));
+    const day = shifts.filter(s => s.status === 'Closed' && s.tanggal === date);
+    const red = day.filter(s => s.shift === 'Red').reduce((a, s) => a + kg(s), 0);
+    const white = day.filter(s => s.shift === 'White').reduce((a, s) => a + kg(s), 0);
+    return { date, red, white, total: red + white };
+  });
+}
+
 export function buildDashboard(shifts, settings, period, today) {
   const from = addDays(today, -(period - 1));
   const prevTo = addDays(from, -1);

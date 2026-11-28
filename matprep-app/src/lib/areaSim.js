@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HOPPERS, SCALE_POS, DOLLY_POS, CARBON_Z } from './areaModel';
+import { HOPPERS, SCALE_POS, DOLLY_POS, DOLLY_DST, CARBON_Z } from './areaModel';
 import { COMP } from './mejaModel';
 
 // Simulasi Area 3D: material diambil -> ditimbang -> stok berkurang.
@@ -16,10 +16,13 @@ export const STEPS = [
   { kind: 'carbon', material: 'Carbon', kg: 25 },
   { kind: 'carbon', material: 'Carbon', kg: 25 },
   { kind: 'carbon', material: 'Carbon', kg: 25 },
+  { kind: 'dolly' }, // dolly didorong ke meja, karung diturunkan, kembali ke lorong
 ];
 const D = 4; // detik per langkah
 export const SIM_END = STEPS.length * D;
+export const SIM_LOOP = SIM_END + 2; // jeda sebelum siklus berikutnya (animasi berulang terus)
 const T_MOVE = 1.2, T_READ = .8, T_DONE = 2.2, T_OFF = 3.0, T_SACK = 1.8;
+const T_GO = 1.6, T_UNLOAD = 2.0, T_BACK = 2.4; // dolly: berangkat, turunkan karung, pulang
 const HOP_TAKE = .3; // bagian bongkahan baki yang hilang per penimbangan
 const DOLLY_EXTRA = [[-.28, .38, -.04, .3], [.0, .47, .06, -.2], [-.18, .56, -.02, .6]];
 
@@ -31,6 +34,7 @@ export const hopperName = id => ({ fc: 'Silicon FC', mangan: 'Mangan', fcd: 'Sil
 export function stepLabel(s) {
   if (s.kind === 'meja') return `${s.material}: diambil dari meja inokulasi, ditimbang ${s.kg} kg`;
   if (s.kind === 'hopper') return `${hopperName(s.id)}: diambil dari hopper, ditimbang ${s.kg} kg di timbangan`;
+  if (s.kind === 'dolly') return 'Dolly: karung carbon didorong ke meja inokulasi, lalu kembali ke lorong';
   return `Carbon: 1 karung (${s.kg} kg) dari tumpukan ke dolly`;
 }
 
@@ -80,11 +84,15 @@ export function createAreaSim(scene, meja, area) {
       const h = hopperOf(s.id);
       return { src: new THREE.Vector3(h.x, .98, .7), dst: new THREE.Vector3(SCALE_POS[0], area.basketY + .03, SCALE_POS[1]), arc: .6, box: [h.x, 1.3, 0, 1.45, 2.7, 1.4] };
     }
+    if (s.kind === 'dolly') {
+      const a = new THREE.Vector3(DOLLY_POS[0], .01, DOLLY_POS[1]), b = new THREE.Vector3(DOLLY_DST[0], .01, DOLLY_DST[1]);
+      return { curve: new THREE.QuadraticBezierCurve3(a, new THREE.Vector3(b.x - .2, .01, a.z), b), box: [b.x, .6, b.z, 1.5, 1.2, 1.0] };
+    }
     const nPrev = STEPS.slice(0, j).filter(q => q.kind === 'carbon').length;
     const [x, y, z, ry] = DOLLY_EXTRA[nPrev];
     return { src: sackTop(nPrev), dst: new THREE.Vector3(DOLLY_POS[0] + x, .62 + y, DOLLY_POS[1] + z), arc: .9, ry, box: [lastStack.x, .5, CARBON_Z, 1.2, .8, 1.2] };
   });
-  const at = (p, k) => new THREE.Vector3().lerpVectors(p.src, p.dst, ease(k)).setY(THREE.MathUtils.lerp(p.src.y, p.dst.y, ease(k)) + Math.sin(Math.PI * k) * p.arc);
+  const at = (p, k) => p.curve ? p.curve.getPoint(ease(k)) : new THREE.Vector3().lerpVectors(p.src, p.dst, ease(k)).setY(THREE.MathUtils.lerp(p.src.y, p.dst.y, ease(k)) + Math.sin(Math.PI * k) * p.arc);
   let routeFor = -1;
   const shown = { meja: [], area: '' }; // cache teks display: gambar ulang canvas hanya kalau berubah
   const showMeja = (k, text) => { if (shown.meja[k] !== text) { shown.meja[k] = text; meja.setScale(k, text); } };
@@ -98,7 +106,7 @@ export function createAreaSim(scene, meja, area) {
     let picked = 0, arrived = 0;
     STEPS.forEach((s, j) => {
       if (s.kind === 'carbon' && run && j <= i) picked++;
-      if (!isDone(j)) return;
+      if (!isDone(j) || !s.kg) return;
       if (s.kind === 'hopper') hop[s.id] = (hop[s.id] ?? 0) + s.kg;
       used[s.material] = (used[s.material] ?? 0) + s.kg;
       if (s.kind === 'carbon') arrived++;
@@ -111,14 +119,22 @@ export function createAreaSim(scene, meja, area) {
       area.trays[h.id].count = Math.round(300 * (1 - HOP_TAKE * n));
     }
     lastStack.inst.count = lastStack.n - picked;
-    extra.forEach((m, k) => { m.visible = k < arrived; });
+    const s = STEPS[i], p = paths[i], live = run && !fin;
+    // dolly: maju sepanjang kurva, berhenti di meja (karung turun), mundur kembali; gagang tetap di belakang
+    const unloaded = fin || (s?.kind === 'dolly' && u >= T_UNLOAD);
+    extra.forEach((m, k) => { m.visible = k < arrived && !unloaded; });
+    area.dolly.position.set(DOLLY_POS[0], 0, DOLLY_POS[1]); area.dolly.rotation.y = 0;
+    if (live && s.kind === 'dolly') {
+      const k = u < T_GO ? u / T_GO : u < T_BACK ? 1 : 1 - (u - T_BACK) / (D - T_BACK);
+      const e = ease(clamp01(k)), tan = p.curve.getTangent(Math.min(e, .999));
+      area.dolly.position.copy(p.curve.getPoint(e)).setY(0); area.dolly.rotation.y = Math.atan2(-tan.z, tan.x);
+    }
 
     // pembawa aktif
     tray.visible = scoop.visible = sack.visible = false;
-    const s = STEPS[i], p = paths[i], live = run && !fin;
     scaleX.forEach((_, k) => showMeja(k, '0.000'));
     let readout = '0.00';
-    if (live && s.kind !== 'carbon' && u < T_OFF) {
+    if (live && (s.kind === 'meja' || s.kind === 'hopper') && u < T_OFF) {
       const obj = s.kind === 'meja' ? tray : scoop;
       obj.visible = true; obj.position.copy(at(p, clamp01(u / T_MOVE)));
       if (s.kind === 'meja') trayFill.material.color.setHex(p.color);
@@ -131,7 +147,7 @@ export function createAreaSim(scene, meja, area) {
     showArea(readout);
 
     // rute + kotak sumber selama langkah berjalan
-    const mark = live && u < (s.kind === 'carbon' ? T_SACK : T_OFF);
+    const mark = live && u < (s.kind === 'carbon' ? T_SACK : s.kind === 'dolly' ? D : T_OFF);
     route.visible = srcBox.visible = mark;
     if (mark) {
       if (routeFor !== i) {
@@ -140,7 +156,7 @@ export function createAreaSim(scene, meja, area) {
       }
       const [x, y, z, w, h, d] = p.box; srcBox.position.set(x, y, z); srcBox.scale.set(w, h, d);
     }
-    return { step: i, phase: s?.kind ?? null, used, hop, fin, label: run ? (fin ? 'Simulasi selesai' : stepLabel(s)) : '' };
+    return { step: i, phase: s?.kind ?? null, used, hop, fin, label: run ? (fin ? 'Siklus selesai · mulai lagi dari awal' : stepLabel(s)) : '' };
   }
   apply(-1);
   return { apply };

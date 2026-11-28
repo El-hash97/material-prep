@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
-const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot } = await vite.ssrLoadModule('/src/lib/dashboard.js');
+const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot, materialUsageDaily } = await vite.ssrLoadModule('/src/lib/dashboard.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
 const { karungOf, karungKeMinimum, tengahShift } = await vite.ssrLoadModule('/src/lib/calc.js');
 
@@ -75,6 +75,13 @@ assert.deepEqual(d.kpis.bon, { value: 3, closed: 3, open: 0 });
 assert.equal(d.daily.length, 7);
 assert.deepEqual(d.daily.at(-2), { date: '2026-11-17', red: 20, white: 30, total: 50 });
 assert.equal(buildDashboard(shifts, settings, 1, today).daily.length, 7);
+// Riwayat per material (Area 3D): hanya material itu, per hari, Red/White terpisah.
+const hist = materialUsageDaily(shifts, 'LMC', today, 14);
+assert.equal(hist.length, 14);
+assert.deepEqual(hist.at(-2), { date: '2026-11-17', red: 20, white: 30, total: 50 });
+assert.equal(hist.find(h => h.date === '2026-11-11').total, 40);
+assert.equal(materialUsageDaily(shifts, 'Sn', today, 14).at(-1).total, 4);
+assert.equal(materialUsageDaily(shifts, 'Cu', today, 14).reduce((a, h) => a + h.total, 0), 0); // pemakaian null = 0
 assert.ok(d.attention.some(a => a.level === 'crit' && a.text === 'Sn di bawah minimum'));
 
 // Shift Open: stok = sisa + bon; status dari stok sekarang, proyeksi akhir shift hanya informasi.

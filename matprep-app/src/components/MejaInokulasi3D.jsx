@@ -6,7 +6,9 @@ import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
 import { buildAreaModel, AREA_CENTER_X, FESI_X, CARBON_AT } from '../lib/areaModel';
-import { createAreaSim, hopperName, SIM_END, STEPS } from '../lib/areaSim';
+import { createAreaSim, hopperName, SIM_LOOP, STEPS } from '../lib/areaSim';
+
+const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const IDX = Object.fromEntries(ITEMS.map((c, i) => [c.material, i]));
 const where = i => ITEMS[i].where ?? (i < 3 ? `Box kiri depan · kompartemen ${i + 1}` : `Hopper depan no. ${i - 2}`);
@@ -44,16 +46,18 @@ function buildScene(view, onPick, area, onSim) {
   scene.background = new THREE.Color(0x111518); scene.fog = new THREE.Fog(0x111518, 14, 30);
   const camera = new THREE.PerspectiveCamera(40, 1, .05, 60);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = 1; controls.maxDistance = area ? 26 : 15;
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = area ? 1.5 : 1; controls.maxDistance = area ? 13 : 15; // area: zoom out dibatasi supaya kamera tidak terlalu jauh
 
   scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x3a3530, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(3, 6, 5); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sh = area ? 10 : 5; Object.assign(sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh }); sun.shadow.bias = -.0005; scene.add(sun);
   const back = new THREE.DirectionalLight(0xffd2a0, .6); back.position.set(-4, 3, -5); scene.add(back);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1b2125, roughness: .95 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(40, 80, 0x2b3439, 0x22292d); grid.position.y = .001; scene.add(grid);
+  if (!area) { // area: lantai deck produksi dari buildAreaModel
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1b2125, roughness: .95 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const grid = new THREE.GridHelper(40, 80, 0x2b3439, 0x22292d); grid.position.y = .001; scene.add(grid);
+  }
 
   const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, setScale, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L } = dims;
@@ -63,22 +67,23 @@ function buildScene(view, onPick, area, onSim) {
     el.className = 'whitespace-nowrap rounded-[3px] bg-iron-950/85 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-paper group-data-[narrow=true]:hidden';
     el.textContent = t.text;
     if (t.id) hopTags[t.id] = el;
-    const o = new CSS2DObject(el); o.position.set(...t.pos); scene.add(o);
+    const o = new CSS2DObject(el); o.position.set(...t.pos); (t.parent ?? scene).add(o);
   }
-  // simulasi alur material (Area 3D): simT null = mati
+  // simulasi alur material (Area 3D): berulang terus; simRun = jalan/jeda, follow = kamera ikut langkah
   const sim = area ? createAreaSim(scene, { dims, setScale }, areaModel) : null;
-  let simT = null, simKey = '', simPhase = null, simUsed = {};
+  let simT = area ? 0 : null, simRun = area && !REDUCED, follow = false, simKey = '', simPhase = null, simUsed = {};
   const SIM_CAM = {
     meja: [[-.6, 3.1, 3.6], [-1.0, 1.0, -.1]],
     hopper: [[-6.8, 4.8, 5.4], [-6.9, .8, .6]], // dari atas tumpukan carbon
     carbon: [[-3.5, 4.6, .4], [-6.1, .5, 3.9]],
+    dolly: [[-1.6, 4.2, 5.6], [-4.6, .5, 2.0]],
   };
   function runSim(t) {
     const s = sim.apply(t); simUsed = s.used;
     for (const [id, el] of Object.entries(hopTags)) el.textContent = s.hop[id] ? `${hopperName(id)} −${fmtNum(s.hop[id])} kg` : hopperName(id);
     const key = JSON.stringify([s.step, s.used, s.hop, s.fin]);
     if (key !== simKey) { simKey = key; onSim(t < 0 ? null : s); }
-    if (s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; flyTo(...SIM_CAM[s.phase]); }
+    if (s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (follow) flyTo(...SIM_CAM[s.phase]); }
   }
 
   // volume klik, outline, label
@@ -150,6 +155,9 @@ function buildScene(view, onPick, area, onSim) {
   }
   const ro = new ResizeObserver(resize); ro.observe(view); resize();
   { const [p, t] = fit(CAMS.overview); camera.position.set(...p); controls.target.set(...t); }
+  if (sim) runSim(0);
+  // area: titik pusat kamera tidak bisa digeser keluar dari area kerja
+  const TMIN = new THREE.Vector3(-11.5, 0, -1.5), TMAX = new THREE.Vector3(2.5, 2.5, 5.5), tPrev = new THREE.Vector3();
 
   let lidsOpen = true;
   const timer = new THREE.Timer();
@@ -162,12 +170,14 @@ function buildScene(view, onPick, area, onSim) {
     if (!onScreen || document.hidden) return;
     const dt = Math.min(timer.getDelta(), .05);
     for (const l of lids) { const target = lidsOpen ? l.open : 0; l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
-    if (simT !== null && simT < SIM_END + .1) { simT += dt; runSim(simT); }
+    if (simT !== null && simRun) { simT += dt; if (simT >= SIM_LOOP) simT = 0; runSim(simT); }
     if (tween) {
       tween.t = Math.min(1, tween.t + dt / .9); const k = 1 - Math.pow(1 - tween.t, 3);
       camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null;
     }
-    controls.update(); renderer.render(scene, camera); labelR.render(scene, camera);
+    controls.update();
+    if (area) { tPrev.copy(controls.target); controls.target.clamp(TMIN, TMAX); camera.position.add(tPrev.subVectors(controls.target, tPrev)); }
+    renderer.render(scene, camera); labelR.render(scene, camera);
   });
 
   return {
@@ -197,12 +207,8 @@ function buildScene(view, onPick, area, onSim) {
       else flyTo([x * .85, 3.0, 1.6], [x, .9, -.3]);
     },
     cam(name) { flyTo(...fit(CAMS[name])); },
-    sim(on) {
-      if (!sim) return;
-      simT = on ? 0 : null; simPhase = null;
-      runSim(on ? 0 : -1);
-      selBox.visible = !on && selIdx >= 0;
-    },
+    play(on) { simRun = on; },
+    follow(on) { follow = on; if (on && simPhase) flyTo(...SIM_CAM[simPhase]); },
     setLids(on) { lidsOpen = on; },
     setTags(on) { labelR.domElement.style.display = on ? '' : 'none'; },
     setXray(on) { binFront.opacity = on ? .15 : 1; binFront.depthWrite = !on; },
@@ -234,14 +240,16 @@ function Toggle({ on, onClick, children }) {
 }
 
 // lines: [{ material, sisaStok, totalTepat, bonFinal, bonFinalOverride }]
-export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre', area = false }) {
+export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre', area = false, onSelect }) {
   const viewRef = useRef(null);
   const apiRef = useRef(null);
   const [sel, setSel] = useState(null);
+  useEffect(() => { if (sel) onSelect?.(sel); }, [sel, onSelect]);
   const [lidsOpen, setLidsOpen] = useState(true);
   const [tagsOn, setTagsOn] = useState(true);
   const [xray, setXray] = useState(false);
-  const [simOn, setSimOn] = useState(false);
+  const [simOn, setSimOn] = useState(area && !REDUCED);
+  const [followOn, setFollowOn] = useState(false);
   const [simState, setSimState] = useState(null);
 
   const showPlan = mode === 'plan';
@@ -256,9 +264,9 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   }, [area]);
 
   useEffect(() => {
-    if (!simOn) apiRef.current?.select(IDX[sel] ?? -1);
+    apiRef.current?.select(IDX[sel] ?? -1);
     apiRef.current?.update(levels(shown, stokMinimum, kapasitas, mode), mode === 'plan');
-  }, [shown, stokMinimum, kapasitas, mode, sel, simOn]);
+  }, [shown, stokMinimum, kapasitas, mode, sel]);
 
   function choose(material) {
     setSel(material);
@@ -277,11 +285,12 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
           </Toggle>
           <Toggle on={tagsOn} onClick={() => { setTagsOn(!tagsOn); apiRef.current?.setTags(!tagsOn); }}>Label</Toggle>
           <Toggle on={xray} onClick={() => { setXray(!xray); apiRef.current?.setXray(!xray); }}>Tembus pandang</Toggle>
-          {area && <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.sim(!simOn); }}>{simOn ? 'Hentikan simulasi' : 'Simulasi pemakaian'}</Toggle>}
+          {area && <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.play(!simOn); }}>{simOn ? 'Jeda animasi' : 'Jalankan animasi'}</Toggle>}
+          {area && <Toggle on={followOn} onClick={() => { setFollowOn(!followOn); apiRef.current?.follow(!followOn); }}>Kamera ikut alur</Toggle>}
         </div>
-        {simOn && simState && (
+        {area && simState && (
           <div role="status" aria-live="polite" className="absolute left-2 top-11 z-10 max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
-            <div className="font-semibold text-signal">Simulasi · langkah {Math.min(simState.step + 1, STEPS.length)}/{STEPS.length}</div>
+            <div className="font-semibold text-signal">Simulasi{simOn ? '' : ' (jeda)'} · langkah {Math.min(simState.step + 1, STEPS.length)}/{STEPS.length}</div>
             <div className="text-paper">{simState.label}</div>
             <div className="mt-0.5 text-steel-faint">Hanya tampilan: data stok tidak diubah.</div>
           </div>
