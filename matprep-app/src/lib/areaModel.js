@@ -61,6 +61,7 @@ export function buildAreaModel(root) {
   }) });
 
   // ---------- hopper ----------
+  const trays = {}; // id hopper -> InstancedMesh bongkahan di baki keluaran (simulasi: count turun)
   const W = 1.3, D = 1.2, HX = W / 2, HZ = D / 2, BOX0 = 1.3, BOX1 = 1.95;
   function hopper(h, seed) {
     const g = new THREE.Group(); g.position.x = h.x; root.add(g);
@@ -122,7 +123,7 @@ export function buildAreaModel(root) {
     box(TW * 2, .015, len, plate, 0, (TY0 + TY1) / 2, (TZ0 + TZ1) / 2, g).rotation.x = slope;
     box(TW * 2, .16, .015, plate, 0, .83, 1.01, g).rotation.x = -.55;
     box(TW * 2, .25, .015, plate, 0, 1.08, TZ0, g);
-    lumps(300, .036, h.id === 'mangan' ? 0x7d7a76 : 0xa3acb4, r => {
+    trays[h.id] = lumps(300, .036, h.id === 'mangan' ? 0x7d7a76 : 0xa3acb4, r => {
       const u = Math.pow(r(), 1.4); // lebih menumpuk di belakang (dekat mulut hopper)
       return [(r() - .5) * (TW * 2 - .08), TY0 - (TY0 - TY1) * u + .03 + (1 - u) * .1 * r(), TZ0 + .04 + (TZ1 - TZ0 - .02) * u];
     }, g, seed);
@@ -166,9 +167,11 @@ export function buildAreaModel(root) {
   const col = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .85, 12), inox); col.position.set(.2, CT + .5, -.25); col.castShadow = true; cart.add(col);
   const head = new THREE.Group(); head.position.set(.2, CT + .98, -.2); head.rotation.x = -.35; cart.add(head);
   box(.34, .14, .2, new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: .45 }), 0, 0, 0, head);
-  const disp = canvasTex(256, 96, gg => {
-    gg.fillStyle = '#0a0f0c'; gg.fillRect(0, 0, 256, 96); gg.fillStyle = '#39ff6a'; gg.font = 'bold 60px monospace'; gg.textAlign = 'center'; gg.fillText('0.00', 128, 70);
-  });
+  const drawDisp = (gg, text) => {
+    gg.fillStyle = '#0a0f0c'; gg.fillRect(0, 0, 256, 96); gg.fillStyle = '#39ff6a'; gg.font = 'bold 60px monospace'; gg.textAlign = 'center'; gg.fillText(text, 128, 70);
+  };
+  const disp = canvasTex(256, 96, gg => drawDisp(gg, '0.00'));
+  const setScale = text => { drawDisp(disp.image.getContext('2d'), text); disp.needsUpdate = true; };
   const dp = new THREE.Mesh(new THREE.PlaneGeometry(.2, .075), new THREE.MeshBasicMaterial({ map: disp })); dp.position.set(-.03, .01, .101); head.add(dp);
   // tiang dorong kuning dengan gagang T hijau
   box(.035, .55, .035, yellow, CW, CT + .27, .05, cart);
@@ -202,6 +205,7 @@ export function buildAreaModel(root) {
     box(.16, .02, .03, inox, x, .14, CZ - BD / 2 - .03, root);
   }
   const PAL = .25; // rel + pallet di dalam bak
+  const stacks = [];
   function stack(x, n, color, corners, seed) { // n karung, 6 per lapis, lapis teratas boleh tidak penuh
     const layers = Math.ceil(n / 6);
     const r = mulberry32(seed);
@@ -221,7 +225,7 @@ export function buildAreaModel(root) {
         inst.setColorAt(k++, col.copy(base).multiplyScalar(.85 + r() * .2));
       }
     }
-    inst.castShadow = inst.receiveShadow = true; root.add(inst);
+    inst.castShadow = inst.receiveShadow = true; root.add(inst); stacks.push({ inst, n, x, layers });
     const h = layers * .12 + .03;
     box(1.14, h, 1.14, film, x, PAL + h / 2, CZ, root).castShadow = false;
     if (corners) for (const sx of [-1, 1]) box(.26, h * .9, .012, cardboard, x + sx * .45, PAL + h * .46, CZ - .575, root); // pelindung sudut karton
@@ -271,11 +275,12 @@ export function buildAreaModel(root) {
   }
 
   return {
+    trays, stacks, dolly, setScale, sackGeo, sackWhite, basketY: CB,
     tags: [
       { text: 'Dolly material', pos: [DOLLY_POS[0], 1.35, DOLLY_POS[1]] },
-      { text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
-      { text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },
-      { text: 'Silicon FCD', pos: [HOPPERS[2].x, 3.05, .3] },
+      { id: 'fc', text: 'Silicon FC', pos: [HOPPERS[0].x, 2.5, .3] },
+      { id: 'mangan', text: 'Mangan', pos: [HOPPERS[1].x, 3.05, .3] },
+      { id: 'fcd', text: 'Silicon FCD', pos: [HOPPERS[2].x, 3.05, .3] },
       { text: 'Timbangan', pos: [SCALE_POS[0], 1.85, SCALE_POS[1]] },
     ],
   };

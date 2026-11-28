@@ -95,16 +95,20 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   }
-  const dispTex = canvasTex(256, 64, g => {
-    g.fillStyle = '#0c0f10'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#ff3b30'; g.font = 'bold 40px monospace'; g.textAlign = 'right'; g.fillText('0.000', 236, 47);
-  });
+  const drawDisp = (g, text) => {
+    g.fillStyle = '#0c0f10'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#ff3b30'; g.font = 'bold 40px monospace'; g.textAlign = 'right'; g.fillText(text, 236, 47);
+  };
   const scaleBody = new THREE.MeshStandardMaterial({ color: 0xd5d9de, roughness: .5, metalness: .1 });
-  for (const x of [cx(3) + W * .45, cx(5), cx(6) + W * .55, cx(8) - .02]) {
+  const scaleX = [cx(3) + W * .45, cx(5), cx(6) + W * .55, cx(8) - .02], scaleTex = [];
+  for (const x of scaleX) {
     boxMM(x - .15, 1.11, .05, x + .15, 1.19, .40, scaleBody);
     boxMM(x - .13, 1.19, .07, x + .13, 1.205, .32, bright);
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(.14, .035), new THREE.MeshBasicMaterial({ map: dispTex }));
+    const t = canvasTex(256, 64, g => drawDisp(g, '0.000')); scaleTex.push(t);
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(.14, .035), new THREE.MeshBasicMaterial({ map: t }));
     d.position.set(x, 1.15, .402); root.add(d);
   }
+  // angka di display timbangan meja ke-k (simulasi)
+  const setScale = (k, text) => { const t = scaleTex[k]; drawDisp(t.image.getContext('2d'), text); t.needsUpdate = true; };
 
   const frontBoard = canvasTex(2048, 236, (g, w, h) => {
     g.fillStyle = '#f2c200'; g.fillRect(0, 0, w, h);
@@ -287,8 +291,8 @@ export function buildMejaModel(root, { fesiX, carbonAt } = {}) {
   });
 
   return {
-    lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS,
-    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, bulkX: [carbonAt?.[0] ?? CX, fesiX === undefined ? FX : FX - .6], bulkZ: [carbonAt?.[1] ?? BZ, BZ],
+    lids, fills, updateFill, setSacks, bagG, bags, binFront, LAYERS, setScale,
+    dims: { L, X0, N, W, cx, DECK, TOP, BZ0, BZ1, FRONT_L, HOP_Z, BZ, scaleX, bulkX: [carbonAt?.[0] ?? CX, fesiX === undefined ? FX : FX - .6], bulkZ: [carbonAt?.[1] ?? BZ, BZ],
       bulkW: [carbonAt?.[2] ?? 1.2, fesiX === undefined ? 1.2 : 2.4], bulkY: [carbonAt ? 1.75 : 1.15, 1.15] },
   };
 }

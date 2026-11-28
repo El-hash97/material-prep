@@ -6,6 +6,7 @@ import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
 import { buildAreaModel, AREA_CENTER_X, FESI_X, CARBON_AT } from '../lib/areaModel';
+import { createAreaSim, hopperName, SIM_END, STEPS } from '../lib/areaSim';
 
 const IDX = Object.fromEntries(ITEMS.map((c, i) => [c.material, i]));
 const where = i => ITEMS[i].where ?? (i < 3 ? `Box kiri depan · kompartemen ${i + 1}` : `Hopper depan no. ${i - 2}`);
@@ -27,7 +28,7 @@ function levels(lines, stokMinimum, kapasitas, mode) {
 
 // ---------- scene (dibangun sekali per mount) ----------
 // area: tambah hopper Silicon FC/Mangan/FCD, timbangan & karung di kiri meja (halaman Area 3D)
-function buildScene(view, onPick, area) {
+function buildScene(view, onPick, area, onSim) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -54,13 +55,30 @@ function buildScene(view, onPick, area) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const grid = new THREE.GridHelper(40, 80, 0x2b3439, 0x22292d); grid.position.y = .001; scene.add(grid);
 
-  const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
+  const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, setScale, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L } = dims;
-  if (area) for (const t of buildAreaModel(scene).tags) {
+  const areaModel = area ? buildAreaModel(scene) : null, hopTags = {};
+  if (area) for (const t of areaModel.tags) {
     const el = document.createElement('div');
     el.className = 'whitespace-nowrap rounded-[3px] bg-iron-950/85 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-paper group-data-[narrow=true]:hidden';
     el.textContent = t.text;
+    if (t.id) hopTags[t.id] = el;
     const o = new CSS2DObject(el); o.position.set(...t.pos); scene.add(o);
+  }
+  // simulasi alur material (Area 3D): simT null = mati
+  const sim = area ? createAreaSim(scene, { dims, setScale }, areaModel) : null;
+  let simT = null, simKey = '', simPhase = null, simUsed = {};
+  const SIM_CAM = {
+    meja: [[-.6, 3.1, 3.6], [-1.0, 1.0, -.1]],
+    hopper: [[-6.8, 4.8, 5.4], [-6.9, .8, .6]], // dari atas tumpukan carbon
+    carbon: [[-3.5, 4.6, .4], [-6.1, .5, 3.9]],
+  };
+  function runSim(t) {
+    const s = sim.apply(t); simUsed = s.used;
+    for (const [id, el] of Object.entries(hopTags)) el.textContent = s.hop[id] ? `${hopperName(id)} −${fmtNum(s.hop[id])} kg` : hopperName(id);
+    const key = JSON.stringify([s.step, s.used, s.hop, s.fin]);
+    if (key !== simKey) { simKey = key; onSim(t < 0 ? null : s); }
+    if (s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; flyTo(...SIM_CAM[s.phase]); }
   }
 
   // volume klik, outline, label
@@ -144,6 +162,7 @@ function buildScene(view, onPick, area) {
     if (!onScreen || document.hidden) return;
     const dt = Math.min(timer.getDelta(), .05);
     for (const l of lids) { const target = lidsOpen ? l.open : 0; l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
+    if (simT !== null && simT < SIM_END + .1) { simT += dt; runSim(simT); }
     if (tween) {
       tween.t = Math.min(1, tween.t + dt / .9); const k = 1 - Math.pow(1 - tween.t, 3);
       camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null;
@@ -166,7 +185,7 @@ function buildScene(view, onPick, area) {
           on ? 'bg-signal text-iron-950' : 'bg-iron-950/85 text-paper group-data-[narrow=true]:hidden',
         ].join(' ');
         tags[i].style.borderLeftColor = lv?.low ? '#EB6A5F' : '#4DBE8A';
-        const val = lv ? `${fmtNum(lv.solid)} kg` : '—';
+        const val = lv ? `${fmtNum(lv.solid)} kg` : simUsed[c.material] ? `−${fmtNum(simUsed[c.material])} kg` : '—'; // tanpa data stok: tampilkan pemakaian simulasi
         const bon = showPlan && lv?.bon > 0 ? ` <span class="${on ? '' : 'text-orange-400'}">+${fmtNum(lv.bon)}</span>` : '';
         tags[i].innerHTML = `<b class="font-semibold">${c.short}</b> <span class="${on ? '' : 'text-steel'}">${val}</span>${bon}`;
       });
@@ -178,6 +197,12 @@ function buildScene(view, onPick, area) {
       else flyTo([x * .85, 3.0, 1.6], [x, .9, -.3]);
     },
     cam(name) { flyTo(...fit(CAMS[name])); },
+    sim(on) {
+      if (!sim) return;
+      simT = on ? 0 : null; simPhase = null;
+      runSim(on ? 0 : -1);
+      selBox.visible = !on && selIdx >= 0;
+    },
     setLids(on) { lidsOpen = on; },
     setTags(on) { labelR.domElement.style.display = on ? '' : 'none'; },
     setXray(on) { binFront.opacity = on ? .15 : 1; binFront.depthWrite = !on; },
@@ -216,20 +241,24 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   const [lidsOpen, setLidsOpen] = useState(true);
   const [tagsOn, setTagsOn] = useState(true);
   const [xray, setXray] = useState(false);
+  const [simOn, setSimOn] = useState(false);
+  const [simState, setSimState] = useState(null);
 
   const showPlan = mode === 'plan';
-  const lv = levels(lines, stokMinimum, kapasitas, mode);
+  // simulasi: stok yang tampil = stok tersimpan − pemakaian simulasi (data tidak diubah)
+  const shown = simState ? lines.map(l => (simState.used[l.material] ? { ...l, sisaStok: Math.max(0, l.sisaStok - simState.used[l.material]) } : l)) : lines;
+  const lv = levels(shown, stokMinimum, kapasitas, mode);
 
   useEffect(() => {
-    const api = buildScene(viewRef.current, i => setSel(ITEMS[i].material), area);
+    const api = buildScene(viewRef.current, i => setSel(ITEMS[i].material), area, setSimState);
     apiRef.current = api;
     return () => { api.dispose(); apiRef.current = null; };
   }, [area]);
 
   useEffect(() => {
-    apiRef.current?.select(IDX[sel] ?? -1);
-    apiRef.current?.update(levels(lines, stokMinimum, kapasitas, mode), mode === 'plan');
-  }, [lines, stokMinimum, kapasitas, mode, sel]);
+    if (!simOn) apiRef.current?.select(IDX[sel] ?? -1);
+    apiRef.current?.update(levels(shown, stokMinimum, kapasitas, mode), mode === 'plan');
+  }, [shown, stokMinimum, kapasitas, mode, sel, simOn]);
 
   function choose(material) {
     setSel(material);
@@ -248,7 +277,15 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
           </Toggle>
           <Toggle on={tagsOn} onClick={() => { setTagsOn(!tagsOn); apiRef.current?.setTags(!tagsOn); }}>Label</Toggle>
           <Toggle on={xray} onClick={() => { setXray(!xray); apiRef.current?.setXray(!xray); }}>Tembus pandang</Toggle>
+          {area && <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.sim(!simOn); }}>{simOn ? 'Hentikan simulasi' : 'Simulasi pemakaian'}</Toggle>}
         </div>
+        {simOn && simState && (
+          <div role="status" aria-live="polite" className="absolute left-2 top-11 z-10 max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
+            <div className="font-semibold text-signal">Simulasi · langkah {Math.min(simState.step + 1, STEPS.length)}/{STEPS.length}</div>
+            <div className="text-paper">{simState.label}</div>
+            <div className="mt-0.5 text-steel-faint">Hanya tampilan: data stok tidak diubah.</div>
+          </div>
+        )}
         <div className="absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-[3px] border border-white/[0.09] bg-iron-950/85 px-2.5 py-1.5 text-[11px] text-steel-dim">
           <span><i className="mr-1 inline-block h-2 w-2 bg-success" />Stok sekarang</span>
           {showPlan && <span><i className="mr-1 inline-block h-2 w-2 bg-orange-500/45" />Rencana bon</span>}
@@ -260,7 +297,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
       </div>
 
       <ul className={`flex ${area ? 'max-h-[640px]' : 'max-h-[500px]'} flex-col gap-1 overflow-auto`}>
-        {lines.map(l => {
+        {shown.map(l => {
           const v = lv[l.material];
           const ci = IDX[l.material];
           const c = ITEMS[ci];
