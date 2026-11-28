@@ -69,9 +69,13 @@ function buildScene(view, onPick, area, onSim) {
     if (t.id) hopTags[t.id] = el;
     const o = new CSS2DObject(el); o.position.set(...t.pos); (t.parent ?? scene).add(o);
   }
-  // simulasi alur material, berulang terus (meja saja: penimbangan per kompartemen); simRun = jalan/jeda, follow = kamera ikut langkah
+  // simulasi alur material, berulang terus (meja saja: penimbangan per kompartemen); simRun = jalan/jeda
   const sim = createAreaSim(scene, { dims, setScale }, areaModel);
-  let simT = 0, simRun = !REDUCED, follow = false, simKey = '', simPhase = null, simUsed = {};
+  let simT = 0, simRun = !REDUCED, simKey = '', simPhase = null, simStep = 0, simUsed = {};
+  // kamera otomatis: Area 3D ikut langkah simulasi, meja keliling sudut pandang; berhenti 12 dtk setelah disentuh pengguna
+  let auto = !REDUCED, idleUntil = performance.now() + 4000, tourT = 0, tourI = 0;
+  const busy = () => performance.now() < idleUntil;
+  const hold = () => { idleUntil = performance.now() + 12000; tourT = 0; };
   const SIM_CAM = {
     meja: [[-.6, 3.1, 3.6], [-1.0, 1.0, -.1]],
     hopper: [[-6.8, 4.8, 5.4], [-6.9, .8, .6]], // dari atas tumpukan carbon
@@ -83,7 +87,8 @@ function buildScene(view, onPick, area, onSim) {
     for (const [id, el] of Object.entries(hopTags)) el.textContent = s.hop[id] ? `${hopperName(id)} −${fmtNum(s.hop[id])} kg` : hopperName(id);
     const key = JSON.stringify([s.step, s.used, s.hop, s.fin]);
     if (key !== simKey) { simKey = key; onSim(t < 0 ? null : { ...s, n: sim.steps.length }); }
-    if (area && s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (follow) flyTo(...SIM_CAM[s.phase]); }
+    simStep = s.step;
+    if (area && s.phase && s.phase !== simPhase && !s.fin) { simPhase = s.phase; if (auto && !busy()) flyTo(...SIM_CAM[s.phase], 2); }
   }
 
   // volume klik, outline, label
@@ -123,8 +128,14 @@ function buildScene(view, onPick, area, onSim) {
     const k = Math.max(1, 1.75 * span / camera.aspect) * 1.3; // meja + material curah di kiri-kanan
     return [new THREE.Vector3(...p).sub(new THREE.Vector3(...t)).multiplyScalar(k).add(new THREE.Vector3(...t)).toArray(), t];
   };
+  // meja: keliling bergantian dengan close-up kompartemen + timbangan yang sedang menimbang
+  const TOUR = ['overview', 'step', 'front', 'step', 'top', 'step', 'back', 'step'];
+  const stepCam = () => {
+    const i = COMP.findIndex(c => c.material === sim.steps[simStep]?.material), x = i >= 0 ? cx(i) : 0;
+    return [[x * .7 + .4, 2.1, 2.3], [x, 1.05, 0]];
+  };
   let tween = null;
-  const flyTo = (pos, tgt) => { tween = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...tgt) }; };
+  const flyTo = (pos, tgt, d = .9) => { tween = { t: 0, d, p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...tgt) }; };
 
   // picking
   let selIdx = -1;
@@ -135,7 +146,8 @@ function buildScene(view, onPick, area, onSim) {
     const hit = ray.intersectObjects(vols, false)[0]; return hit ? hit.object.userData.idx : -1;
   }
   let down = null;
-  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; tween = null; hold(); });
+  renderer.domElement.addEventListener('wheel', hold, { passive: true });
   renderer.domElement.addEventListener('pointerup', e => {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const i = pick(e); if (i >= 0) onPick(i); }
     down = null;
@@ -172,8 +184,12 @@ function buildScene(view, onPick, area, onSim) {
     const dt = Math.min(timer.getDelta(), .05);
     for (const l of lids) { const target = lidsOpen ? l.open : 0; l.cur += (target - l.cur) * Math.min(1, dt * 6); l.pivot.rotation.x = l.cur; }
     if (simRun) { simT += dt; if (simT >= sim.loop) simT = 0; runSim(simT); }
+    if (auto && !area && !tween && !busy() && (tourT += dt) > 6) {
+      tourT = 0; tourI = (tourI + 1) % TOUR.length;
+      flyTo(...(TOUR[tourI] === 'step' ? stepCam() : fit(CAMS[TOUR[tourI]])), 2.4);
+    }
     if (tween) {
-      tween.t = Math.min(1, tween.t + dt / .9); const k = 1 - Math.pow(1 - tween.t, 3);
+      tween.t = Math.min(1, tween.t + dt / tween.d); const k = 1 - Math.pow(1 - tween.t, 3);
       camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null;
     }
     controls.update();
@@ -203,13 +219,14 @@ function buildScene(view, onPick, area, onSim) {
     },
     select(i) { selIdx = i; if (i >= 0) fitBox(selBox, i, .03); else selBox.visible = false; },
     focusOn(i) {
+      hold();
       const { x, z } = vols[i].position;
       if (z > 2) flyTo([x + 1, 2.8, z - 3.6], [x, .6, z]); // tumpukan carbon Area 3D: lihat dari sisi hopper
       else flyTo([x * .85, 3.0, 1.6], [x, .9, -.3]);
     },
-    cam(name) { flyTo(...fit(CAMS[name])); },
+    cam(name) { hold(); flyTo(...fit(CAMS[name])); },
     play(on) { simRun = on; },
-    follow(on) { follow = on; if (on && simPhase) flyTo(...SIM_CAM[simPhase]); },
+    auto(on) { auto = on; idleUntil = 0; tourT = 6; if (on && area && simPhase) flyTo(...SIM_CAM[simPhase], 2); },
     setLids(on) { lidsOpen = on; },
     setTags(on) { labelR.domElement.style.display = on ? '' : 'none'; },
     setXray(on) { binFront.opacity = on ? .15 : 1; binFront.depthWrite = !on; },
@@ -250,7 +267,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   const [tagsOn, setTagsOn] = useState(true);
   const [xray, setXray] = useState(false);
   const [simOn, setSimOn] = useState(!REDUCED);
-  const [followOn, setFollowOn] = useState(false);
+  const [autoOn, setAutoOn] = useState(!REDUCED);
   const [simState, setSimState] = useState(null);
 
   const showPlan = mode === 'plan';
@@ -277,7 +294,8 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div ref={viewRef} className={`relative overflow-hidden rounded-[4px] border border-white/[0.09] ${area ? 'h-[480px] md:h-[640px]' : 'h-[420px] md:h-[500px]'}`}>
-        <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap gap-1.5">
+        <div className="absolute inset-x-2 top-2 z-10 flex flex-col items-start gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {CAM_BTNS.map(([k, label]) => (
             <Toggle key={k} on={false} onClick={() => apiRef.current?.cam(k)}>{label}</Toggle>
           ))}
@@ -287,22 +305,23 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
           <Toggle on={tagsOn} onClick={() => { setTagsOn(!tagsOn); apiRef.current?.setTags(!tagsOn); }}>Label</Toggle>
           <Toggle on={xray} onClick={() => { setXray(!xray); apiRef.current?.setXray(!xray); }}>Tembus pandang</Toggle>
           <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.play(!simOn); }}>{simOn ? 'Jeda animasi' : 'Jalankan animasi'}</Toggle>
-          {area && <Toggle on={followOn} onClick={() => { setFollowOn(!followOn); apiRef.current?.follow(!followOn); }}>Kamera ikut alur</Toggle>}
+          <Toggle on={autoOn} onClick={() => { setAutoOn(!autoOn); apiRef.current?.auto(!autoOn); }}>Kamera otomatis</Toggle>
         </div>
         {simState && (
-          <div role="status" aria-live="polite" className="absolute left-2 top-11 z-10 max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
+          <div role="status" aria-live="polite" className="max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
             <div className="font-semibold text-signal">{area ? 'Simulasi' : 'Animasi penimbangan'}{simOn ? '' : ' (jeda)'} · langkah {Math.min(simState.step + 1, simState.n)}/{simState.n}</div>
             <div className="text-paper">{simState.label}</div>
-            <div className="mt-0.5 text-steel-faint">{area ? 'Hanya tampilan: data stok tidak diubah.' : 'Contoh alur, stok tidak ikut berubah.'}</div>
+            <div className="mt-0.5 hidden text-steel-faint sm:block">{area ? 'Hanya tampilan: data stok tidak diubah.' : 'Contoh alur, stok tidak ikut berubah.'}</div>
           </div>
         )}
+        </div>
         <div className="absolute bottom-2 left-2 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-[3px] border border-white/[0.09] bg-iron-950/85 px-2.5 py-1.5 text-[11px] text-steel-dim">
           <span><i className="mr-1 inline-block h-2 w-2 bg-success" />Stok sekarang</span>
           {showPlan && <span><i className="mr-1 inline-block h-2 w-2 bg-orange-500/45" />Rencana bon</span>}
           <span><i className="mr-1 inline-block h-0 w-3 border-t border-danger align-middle" />Batas minimum</span>
         </div>
         <div className="absolute bottom-2 right-2 z-10 hidden rounded-[3px] bg-iron-950/70 px-2 py-1 text-[11px] text-steel-faint 2xl:block">
-          Drag: putar · Scroll: zoom · Klik kanan: geser · Klik kompartemen: detail
+          Drag: putar · Scroll: zoom · Klik kanan: geser · Klik kompartemen: detail · Kamera otomatis lanjut setelah 12 dtk
         </div>
       </div>
 
