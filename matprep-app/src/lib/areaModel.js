@@ -26,6 +26,35 @@ function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+// Lantai deck produksi: pelat baja bordes (checker plate) per panel 1,2 m + marka kuning zona meja.
+// Dipakai meja inokulasi (Dashboard, Buat Bon) dan Area 3D.
+export function buildDeckFloor(root) {
+  const deckTex = canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#4c5357'; g.fillRect(0, 0, w, w);
+    const r = mulberry32(9);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .05})`; g.fillRect(r() * w, r() * w, 6 + r() * 30, 2 + r() * 8); } // aus & noda
+    const S = 32; // pola bordes: lonjong miring bergantian
+    for (let y = 0; y < w; y += S) for (let x = 0; x < w; x += S) {
+      g.save(); g.translate(x + S / 2, y + S / 2); g.rotate(((x + y) / S) % 2 ? Math.PI / 4 : -Math.PI / 4);
+      g.fillStyle = '#2f3437'; g.beginPath(); g.ellipse(1.5, 1.5, 11, 3, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#8a9296'; g.beginPath(); g.ellipse(0, 0, 11, 3, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    g.strokeStyle = '#1c1f21'; g.lineWidth = 6; g.strokeRect(0, 0, w, w); // sambungan panel
+    g.fillStyle = '#9aa2a6'; for (const [x, y] of [[14, 14], [w - 14, 14], [14, w - 14], [w - 14, w - 14]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+  });
+  deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.repeat.set(40 / 1.2, 40 / 1.2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: deckTex, bumpMap: deckTex, bumpScale: 2, metalness: .35, roughness: .55 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
+  const paint = new THREE.MeshStandardMaterial({ color: 0xe0b321, roughness: .7 });
+  const line = (x0, z0, x1, z1) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) || .07, .004, Math.abs(z1 - z0) || .07), paint);
+    m.position.set((x0 + x1) / 2, .002, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); return m;
+  };
+  line(-2.4, -1.0, 2.4, -1.0); line(-2.4, 1.4, 2.4, 1.4); line(-2.4, -1.0, -2.4, 1.4); line(2.4, -1.0, 2.4, 1.4); // zona meja
+  return line; // untuk marka tambahan (lorong Area 3D)
+}
+
 export function buildAreaModel(root) {
   const blue = new THREE.MeshStandardMaterial({ color: 0x2f5f95, metalness: .35, roughness: .6, side: THREE.DoubleSide });
   const blueDark = new THREE.MeshStandardMaterial({ color: 0x24496f, metalness: .35, roughness: .65 });
@@ -62,28 +91,8 @@ export function buildAreaModel(root) {
     for (let i = -ch; i < cw; i += 18) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + ch, ch); g.stroke(); g.beginPath(); g.moveTo(i + ch, 0); g.lineTo(i, ch); g.stroke(); }
   }) });
 
-  // ---------- lantai deck produksi: pelat baja bordes (checker plate) per panel 1,2 m + marka kuning ----------
-  const deckTex = canvasTex(512, 512, (g, w) => {
-    g.fillStyle = '#4c5357'; g.fillRect(0, 0, w, w);
-    const r = mulberry32(9);
-    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .05})`; g.fillRect(r() * w, r() * w, 6 + r() * 30, 2 + r() * 8); } // aus & noda
-    const S = 32; // pola bordes: lonjong miring bergantian
-    for (let y = 0; y < w; y += S) for (let x = 0; x < w; x += S) {
-      g.save(); g.translate(x + S / 2, y + S / 2); g.rotate(((x + y) / S) % 2 ? Math.PI / 4 : -Math.PI / 4);
-      g.fillStyle = '#2f3437'; g.beginPath(); g.ellipse(1.5, 1.5, 11, 3, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#8a9296'; g.beginPath(); g.ellipse(0, 0, 11, 3, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-    }
-    g.strokeStyle = '#1c1f21'; g.lineWidth = 6; g.strokeRect(0, 0, w, w); // sambungan panel
-    g.fillStyle = '#9aa2a6'; for (const [x, y] of [[14, 14], [w - 14, 14], [14, w - 14], [w - 14, w - 14]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
-  });
-  deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.repeat.set(40 / 1.2, 40 / 1.2);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: deckTex, bumpMap: deckTex, bumpScale: 2, metalness: .35, roughness: .55 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
-  const paint = new THREE.MeshStandardMaterial({ color: 0xe0b321, roughness: .7 });
-  const line = (x0, z0, x1, z1) => box(Math.abs(x1 - x0) || .07, .004, Math.abs(z1 - z0) || .07, paint, (x0 + x1) / 2, .002, (z0 + z1) / 2, root);
+  const line = buildDeckFloor(root);
   line(-11.6, AISLE[0], -2.4, AISLE[0]); line(-11.6, AISLE[1], -2.4, AISLE[1]); // lorong hopper ↔ carbon
-  line(-2.4, -1.0, 2.4, -1.0); line(-2.4, 1.4, 2.4, 1.4); line(-2.4, -1.0, -2.4, 1.4); line(2.4, -1.0, 2.4, 1.4); // zona meja
   const hazard = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#e0b321'; g.fillRect(0, 0, w, h); g.fillStyle = '#16181a'; for (let x = -h; x < w; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h, 0); g.lineTo(x + h, 0); g.fill(); } });
   hazard.wrapS = THREE.RepeatWrapping; hazard.repeat.x = 8;
   const hz = new THREE.Mesh(new THREE.PlaneGeometry(8.2, .18), new THREE.MeshStandardMaterial({ map: hazard, roughness: .7 }));

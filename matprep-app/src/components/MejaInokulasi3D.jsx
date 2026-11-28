@@ -5,7 +5,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { effBonFinal, fmtNum } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 import { COMP, BULK, ITEMS, img, frac, buildMejaModel } from '../lib/mejaModel';
-import { buildAreaModel, AREA_CENTER_X, FESI_X, CARBON_AT } from '../lib/areaModel';
+import { buildAreaModel, buildDeckFloor, AREA_CENTER_X, FESI_X, CARBON_AT } from '../lib/areaModel';
 import { createAreaSim, hopperName } from '../lib/areaSim';
 
 const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -53,11 +53,7 @@ function buildScene(view, onPick, area, onSim) {
   sun.shadow.mapSize.set(2048, 2048); const sh = area ? 10 : 5; Object.assign(sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh }); sun.shadow.bias = -.0005; scene.add(sun);
   const back = new THREE.DirectionalLight(0xffd2a0, .6); back.position.set(-4, 3, -5); scene.add(back);
 
-  if (!area) { // area: lantai deck produksi dari buildAreaModel
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1b2125, roughness: .95 }));
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-    const grid = new THREE.GridHelper(40, 80, 0x2b3439, 0x22292d); grid.position.y = .001; scene.add(grid);
-  }
+  if (!area) buildDeckFloor(scene); // area: lantai deck dibangun oleh buildAreaModel (+ marka lorong)
 
   const { lids, fills, updateFill, setSacks, bags, binFront, LAYERS, setScale, dims } = buildMejaModel(scene, area ? { fesiX: FESI_X, carbonAt: CARBON_AT } : {});
   const { cx, W, DECK, TOP, BZ0, BZ1, FRONT_L } = dims;
