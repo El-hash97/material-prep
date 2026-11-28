@@ -307,7 +307,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
           <Toggle on={simOn} onClick={() => { setSimOn(!simOn); apiRef.current?.play(!simOn); }}>{simOn ? 'Jeda animasi' : 'Jalankan animasi'}</Toggle>
           <Toggle on={autoOn} onClick={() => { setAutoOn(!autoOn); apiRef.current?.auto(!autoOn); }}>Kamera otomatis</Toggle>
         </div>
-        {simState && (
+        {area && simState && (
           <div role="status" aria-live="polite" className="max-w-[340px] rounded-[3px] border border-signal/40 bg-iron-950/90 px-2.5 py-1.5 text-[11px] leading-snug">
             <div className="font-semibold text-signal">{area ? 'Simulasi' : 'Animasi penimbangan'}{simOn ? '' : ' (jeda)'} · langkah {Math.min(simState.step + 1, simState.n)}/{simState.n}</div>
             <div className="text-paper">{simState.label}</div>
