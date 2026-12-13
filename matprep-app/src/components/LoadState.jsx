@@ -38,7 +38,7 @@ export function DashboardSkeleton() {
         <div className="flex flex-col gap-3">
           <Skel className="h-[46px] w-full !rounded-[5px]" />
 
-          <div className="lichen grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
+          <div className="cast grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
             {[0, 1, 2, 3].map(i => (
               <div key={i} className="flex min-w-0 flex-col bg-iron-850 px-4 py-3.5">
                 <Line h="h-[13px]" className="h-2.5 w-20" />
@@ -50,7 +50,7 @@ export function DashboardSkeleton() {
           </div>
 
           <div className="bento">
-            <section className="tile md:col-span-12">
+            <section className="tile tone-amber md:col-span-12">
               <HeadSkel meta="w-64" />
               <div className="tile-body grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4">
@@ -75,7 +75,7 @@ export function DashboardSkeleton() {
               </div>
             </section>
 
-            <section className="tile md:col-span-8">
+            <section className="tile tone-patina md:col-span-8">
               <HeadSkel meta="w-72" />
               <div className="tile-body">
                 <div className="hidden h-[19px] pb-2 sm:block"><Skel className="h-2 w-full" /></div>
@@ -92,7 +92,7 @@ export function DashboardSkeleton() {
               </div>
             </section>
 
-            <section className="tile md:col-span-4">
+            <section className="tile tone-lichen md:col-span-4">
               <HeadSkel />
               <div className="tile-body flex flex-col gap-2">
                 <Skel className="aspect-[4/3] w-full" />
@@ -100,12 +100,12 @@ export function DashboardSkeleton() {
               </div>
             </section>
 
-            <section className="tile md:col-span-12">
+            <section className="tile tone-patina md:col-span-12">
               <HeadSkel meta="w-80" />
               <div className="tile-body"><Skel className="h-[420px] w-full md:h-[500px]" /></div>
             </section>
 
-            <section className="tile md:col-span-7">
+            <section className="tile tone-blue md:col-span-7">
               <HeadSkel meta="w-56" />
               <div className="tile-body flex flex-col gap-2.5">
                 {Array.from({ length: 10 }, (_, i) => (
@@ -117,7 +117,7 @@ export function DashboardSkeleton() {
               </div>
             </section>
 
-            <section className="tile md:col-span-5">
+            <section className="tile tone-blue md:col-span-5">
               <HeadSkel meta="w-32" />
               <div className="tile-body"><div className="mb-3"><Line h="h-[17px]" className="h-2.5 w-48" /></div><Skel className="h-[180px] w-full sm:h-[210px]" /></div>
             </section>

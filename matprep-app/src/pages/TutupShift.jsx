@@ -62,7 +62,7 @@ export default function TutupShift() {
             <p className="page-sub">Serah terima sisa stok ke shift berikutnya.</p>
           </div>
         </div>
-        <section className="tile">
+        <section className="tile tone-lichen">
           <div className="tile-body flex min-h-[300px] flex-col items-center justify-center text-center">
             <Package size={40} className="mb-3 text-steel-faint/50" />
             <h2 className="font-display text-xl font-semibold text-paper">Tidak ada bon yang dipilih</h2>
@@ -102,7 +102,7 @@ export default function TutupShift() {
       </div>
 
       <div className="bento">
-        <section className="tile md:col-span-12">
+        <section className="tile tone-signal md:col-span-12">
           <div className="tile-body !py-3">
             {isClosed ? (
               <div className="alert alert-success !mb-0">
@@ -121,7 +121,7 @@ export default function TutupShift() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-amber md:col-span-12">
           <div className="grid grid-cols-2 divide-x divide-white/[0.06] md:grid-cols-4">
             {[
               { label: 'Bon Final', value: fmtNum(totFinal), unit: 'kg', tone: 'text-paper' },
@@ -140,7 +140,7 @@ export default function TutupShift() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-patina md:col-span-12">
           <div className="tile-head">
             <div>
               <div className="tile-label">Rekonsiliasi Material</div>

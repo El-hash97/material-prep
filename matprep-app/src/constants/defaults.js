@@ -1,12 +1,12 @@
 export const PRODUCTS = ['2TR', '1TR', 'KAI', 'CRANK'];
 
-// Palet kategorikal (urutan bersebelahan 2TR→1TR→KAI→CRANK, tanpa hue status merah/amber/hijau).
-// color: teks/tanda di card lichen #BEC3B5, semua ≥4.5:1. bright: versi terang untuk adegan 3D gelap (story).
+// Palet kategorikal tervalidasi (dataviz validator, card cast iron, urutan bersebelahan 2TR→1TR→KAI→CRANK):
+// tidak memakai hue status (merah/amber/hijau). Jangan ubah urutan tanpa validasi ulang.
 export const PRODUCT_TONES = {
-  '2TR':   { color: '#194C92', soft: 'rgba(25, 76, 146, 0.14)',  bright: '#3987E5', label: 'Blue' },
-  '1TR':   { color: '#8E2350', soft: 'rgba(142, 35, 80, 0.14)',  bright: '#D55181', label: 'Magenta' },
-  'KAI':   { color: '#4A3F9E', soft: 'rgba(74, 63, 158, 0.14)',  bright: '#9085E9', label: 'Violet' },
-  'CRANK': { color: '#115A40', soft: 'rgba(17, 90, 64, 0.14)',   bright: '#199E70', label: 'Aqua' },
+  '2TR':   { color: '#3987E5', soft: 'rgba(57, 135, 229, 0.16)',  label: 'Blue' },
+  '1TR':   { color: '#D55181', soft: 'rgba(213, 81, 129, 0.16)',  label: 'Magenta' },
+  'KAI':   { color: '#9085E9', soft: 'rgba(144, 133, 233, 0.16)', label: 'Violet' },
+  'CRANK': { color: '#199E70', soft: 'rgba(25, 158, 112, 0.16)',  label: 'Aqua' },
 };
 
 export const DEFAULT_SETTINGS = {

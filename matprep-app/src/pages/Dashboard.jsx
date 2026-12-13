@@ -23,7 +23,7 @@ const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, LineElement, PointElement);
 Chart.defaults.font.family = 'Plus Jakarta Sans, sans-serif';
 
-const C = { paper: '#1C1F21', steel: '#2E3330', dim: '#3D423E', faint: '#4A4F4A', bar: '#7C8275', grid: 'rgba(28,31,33,0.12)', signal: '#E86C30', danger: '#EB6A5F', tip: '#25292B', tipText: '#EDEEE8', tipSub: '#BEC3B5' }; // grafik di card lichen = token tailwind (lingkup .tile)
+const C = { paper: '#ECE9E2', steel: '#BEC4C6', dim: '#A8AFB2', faint: '#969EA2', bar: '#59636A', grid: 'rgba(255,255,255,0.07)', signal: '#E86C30', danger: '#EB6A5F', tip: '#1B2125', tipText: '#ECE9E2', tipSub: '#BEC4C6' }; // grafik di card cast iron = token tailwind (lingkup .tile)
 const fmt1 = n => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 // Lot dibulatkan ke bawah (0,1) agar stok tidak dilebih-lebihkan.
 const fmtLot = n => fmt1(Math.floor(n * 10) / 10);
@@ -179,7 +179,7 @@ function PlanTile({ plan, navigate }) {
   const jam = iso => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
   const open = plan.status === 'Open';
   return (
-    <section className="tile md:col-span-12">
+    <section className="tile tone-amber md:col-span-12">
       <TileHead
         label="Rencana produksi"
         meta={`Shift ${plan.shift} · ${formatDate(plan.tanggal)}${plan.waktu ? ` · ${plan.waktu}` : ''} · ${open ? 'Open' : 'shift terakhir, sudah ditutup'}`}
@@ -251,7 +251,7 @@ function BonTodayTile({ data, navigate, defaultShift }) {
   const max = Math.max(1, ...rows.map(m => m.kg));
   const shown = all ? rows : rows.slice(0, 6);
   return (
-    <section className="tile md:col-span-5">
+    <section className="tile tone-signal md:col-span-5">
       <TileHead
         label="Pengebonan hari ini"
         meta={cur.bons.length ? `Shift ${shift} · ${fmtNum(Math.round(cur.kg))} kg · ${fmtNum(cur.karung)} karung` : formatDate(todayStr())}
@@ -489,7 +489,7 @@ export default function Dashboard() {
           </div>
         ))}
 
-        <div className="lichen grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
+        <div className="cast grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
           <Kpi label="Pemakaian" value={kpis.usage.value} unit="kg" foot={<Delta value={kpis.usage.delta} label={periodLabel} />}>
             <Spark values={d.daily.map(x => x.total)} />
           </Kpi>
@@ -516,7 +516,7 @@ export default function Dashboard() {
         <div className="bento">
           {d.plan && <PlanTile plan={d.plan} navigate={navigate} />}
 
-          <section className="tile md:col-span-8">
+          <section className="tile tone-patina md:col-span-8">
             <TileHead
               label="Stok material"
               meta={activeShift
@@ -551,12 +551,12 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="tile md:col-span-4">
+          <section className="tile tone-lichen md:col-span-4">
             <TileHead label="Alur shift" meta="Animasi berulang · data shift ini" />
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
-          <section className="tile md:col-span-12">
+          <section className="tile tone-patina md:col-span-12">
             <TileHead
               label="Meja inokulasi"
               meta={activeShift ? `3D interaktif · shift ${activeShift.shift} · sisa + bon per kompartemen` : '3D interaktif · sisa akhir shift terakhir per kompartemen'}
@@ -568,7 +568,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="tile md:col-span-7">
+          <section className="tile tone-blue md:col-span-7">
             <TileHead label="Pemakaian vs gentani" meta={`% dari batas · ┃ ${ambang}% waspada · ┃ 100% batas`} />
             <div className="tile-body">
               {d.gentani.length === 0 ? (
@@ -595,7 +595,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="tile md:col-span-5">
+          <section className="tile tone-blue md:col-span-5">
             <TileHead label="Pemakaian harian" meta={`kg · ${d.daily.length} hari terakhir`} />
             <div className="tile-body"><Trend daily={d.daily} /></div>
           </section>
@@ -606,7 +606,7 @@ export default function Dashboard() {
             defaultShift={activeShift?.shift ?? d.bonToday.bons.at(-1)?.shift ?? 'Red'}
           />
 
-          <section className="tile md:col-span-7">
+          <section className="tile tone-lichen md:col-span-7">
             <TileHead label="Aktivitas shift" meta="5 terakhir">
               <button className="btn btn-ghost btn-xs" onClick={() => navigate('riwayat')}>Semua<ChevronRight size={12} /></button>
             </TileHead>

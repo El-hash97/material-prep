@@ -11,7 +11,7 @@ const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, LineElement, PointElement);
 
-const C = { paper: '#1C1F21', steel: '#2E3330', dim: '#3D423E', faint: '#4A4F4A', bar: '#7C8275', grid: 'rgba(28,31,33,0.12)', signal: '#E86C30', danger: '#EB6A5F', tip: '#25292B', tipText: '#EDEEE8', tipSub: '#BEC3B5' }; // grafik di card lichen = token tailwind (lingkup .tile)
+const C = { paper: '#ECE9E2', steel: '#BEC4C6', dim: '#A8AFB2', faint: '#969EA2', bar: '#59636A', grid: 'rgba(255,255,255,0.07)', signal: '#E86C30', danger: '#EB6A5F', tip: '#1B2125', tipText: '#ECE9E2', tipSub: '#BEC4C6' }; // grafik di card cast iron = token tailwind (lingkup .tile)
 const DAYS = 30;
 
 // Grafik pemakaian aktual harian satu material (shift Closed), rata-rata per hari kerja sebagai garis putus.
@@ -22,7 +22,7 @@ function UsageChart({ daily, material }) {
   const data = {
     labels: daily.map(d => d.date.slice(8)),
     datasets: [
-      { label: material, data: daily.map(d => d.total), backgroundColor: C.signal, hoverBackgroundColor: '#C9551F', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 22 },
+      { label: material, data: daily.map(d => d.total), backgroundColor: C.signal, hoverBackgroundColor: '#F07E46', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 22 },
       { type: 'line', label: 'Rata-rata', data: daily.map(() => avg), borderColor: C.steel, borderWidth: 1, borderDash: [3, 3], pointRadius: 0, pointHoverRadius: 0 },
     ],
   };
@@ -89,7 +89,7 @@ export default function Area3D() {
           <div className="page-sub">Meja inokulasi, hopper Silicon FC · Mangan · Silicon FCD, timbangan beroda, dolly material dan tumpukan carbon</div>
         </div>
       </div>
-      <section className="tile">
+      <section className="tile tone-patina">
         <div className="tile-body">
           <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Memuat area 3D…</span><Skel className="h-[480px] w-full md:h-[640px]" /></div>}>
             <MejaInokulasi3D area lines={lines} stokMinimum={settings.stokMinimum} kapasitas={settings.kapasitasTabung} mode={activeShift ? 'saved' : 'pre'} onSelect={setPicked} />
@@ -97,7 +97,7 @@ export default function Area3D() {
         </div>
       </section>
       {material && (
-        <section className="tile mt-4">
+        <section className="tile tone-blue mt-4">
           <div className="tile-body">
             <h2 className="mb-1 text-[13px] font-semibold text-paper">Riwayat pemakaian per material · {DAYS} hari</h2>
             <p className="mb-3 text-[11px] text-steel-faint">Pemakaian aktual dari bon yang sudah ditutup. Pilih material di sini, di daftar, atau klik di area 3D.</p>

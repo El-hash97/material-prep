@@ -6,52 +6,45 @@
 
 @layer base {
   /* Palet 60/30/10. Kanal RGB supaya modifier opasitas Tailwind (bg-iron-900/70) tetap jalan.
-     Cast iron (60): halaman, sidebar, kontrol di luar card. Teks sekunder di atas besi = lichen grey. */
+     Iron gelap (60): halaman, sidebar, viewport 3D. */
   :root, .theme-iron {
-    --iron-950: 31 34 36;    /* #1F2224 halaman */
-    --iron-900: 37 41 43;    /* #25292B sidebar, input, well */
-    --iron-850: 44 48 50;    /* #2C3032 */
-    --iron-800: 51 56 58;    /* #33383A raised, tooltip */
-    --iron-750: 59 64 67;    /* #3B4043 hover */
-    --iron-700: 71 77 80;    /* #474D50 track, scrollbar */
-    --iron-600: 85 91 95;    /* #555B5F */
-    --iron-500: 110 117 121; /* #6E7579 border input */
-    --paper: 237 238 232;    /* #EDEEE8 */
-    --steel: 190 195 181;    /* #BEC3B5 lichen grey */
-    --steel-dim: 176 181 167;
-    --steel-faint: 159 164 151; /* ≥4.5:1 di halaman & raised */
+    --iron-950: 9 11 12;     /* #090B0C halaman */
+    --iron-900: 14 18 20;    /* #0E1214 sidebar, input */
+    --iron-850: 20 25 28;    /* #14191C */
+    --iron-800: 27 33 37;    /* #1B2125 raised, tooltip */
+    --iron-750: 34 42 46;    /* #222A2E hover */
+    --iron-700: 44 53 58;    /* #2C353A track, scrollbar */
+    --iron-600: 58 68 74;    /* #3A444A */
+    --iron-500: 89 99 106;   /* #59636A border input */
+    --paper: 236 233 226;    /* #ECE9E2 */
+    --steel: 179 187 190;
+    --steel-dim: 149 158 162;
+    --steel-faint: 128 138 142;
     --ink: 255 255 255;
     --signal: 232 108 48;    /* #E86C30 signal orange */
     --danger: 235 106 95;
     --success: 77 190 138;
     --info: 122 168 238;
-    --signal-ink: 240 130 80;  /* teks aksen: lolos 4.5:1 juga di raised */
+    --signal-ink: 240 130 80;
     --danger-ink: 240 128 118;
     --success-ink: 94 204 152;
     --info-ink: 140 180 240;
     --focus: 232 108 48;
+    --accent: 232 108 48;
   }
-  /* Lichen grey (30): semua card/tile/panel. Ramp dibalik: permukaan terang, teks cast iron.
-     Semua teks ≥4.5:1 di #BEC3B5: paper 9.2 · steel 7.1 · dim 5.7 · faint 4.6. */
-  .tile, .card, .lichen {
-    --iron-950: 28 31 33;    /* teks di atas aksen, overlay gelap */
-    --iron-900: 208 212 199; /* input, well */
-    --iron-850: 190 195 181; /* #BEC3B5 card */
-    --iron-800: 175 180 166; /* header tabel */
-    --iron-750: 166 171 157; /* hover */
-    --iron-700: 152 157 143; /* track meter */
-    --iron-600: 135 140 127;
-    --iron-500: 110 116 100; /* border input */
-    --paper: 28 31 33;
-    --steel: 46 51 48;
-    --steel-dim: 61 66 62;
-    --steel-faint: 74 79 74;
-    --ink: 28 31 33;
-    --signal-ink: 131 48 7;
-    --danger-ink: 143 31 21;
-    --success-ink: 26 85 51;
-    --info-ink: 33 74 134;
-    --focus: 131 48 7;
+  /* Cast iron (30): semua card/tile/modal. Lebih terang dari halaman, teks tetap terang.
+     Faint dinaikkan supaya ≥4.5:1 juga di header tabel card. */
+  .tile, .card, .cast {
+    --iron-900: 24 27 29;    /* #181B1D input, well (cekung) */
+    --iron-850: 35 39 42;    /* #23272A card */
+    --iron-800: 44 49 52;    /* #2C3134 header tabel */
+    --iron-750: 52 58 62;    /* hover */
+    --iron-700: 62 69 73;    /* track meter */
+    --iron-600: 78 86 90;
+    --iron-500: 100 109 114; /* border input */
+    --steel: 190 196 198;
+    --steel-dim: 168 175 178;
+    --steel-faint: 150 158 162;
     color: rgb(var(--paper));
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -108,15 +101,24 @@
   .bento > * { min-width: 0; }
 
   .tile {
-    @apply relative rounded-[5px] border border-white/[0.1] bg-iron-850;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 12px 30px -20px rgba(0, 0, 0, 0.9);
+    @apply relative rounded-[5px] border border-white/[0.08] bg-iron-850;
+    border-top: 2px solid rgb(var(--accent));
+    background-image: linear-gradient(rgb(var(--accent) / 0.045), rgb(var(--accent) / 0.045));
+    box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.9);
   }
+  /* Aksen kedua per card, dipilih dari isi card. Signal orange tetap aksen utama (tombol, pilihan). */
+  .tone-signal { --accent: 232 108 48; }  /* bon, aksi */
+  .tone-amber  { --accent: 240 163 42; }  /* produksi, cairan logam */
+  .tone-patina { --accent: 95 179 160; }  /* stok material */
+  .tone-blue   { --accent: 122 168 238; } /* riwayat, tren */
+  .tone-lichen { --accent: 190 195 181; } /* pengaturan, filter */
 
   .tile-head {
     @apply flex items-start justify-between gap-3 border-b border-white/[0.065] px-4 py-3;
   }
   .tile-label {
-    @apply font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-steel-dim;
+    @apply font-display text-[10px] font-semibold uppercase tracking-[0.2em];
+    color: rgb(var(--accent));
   }
   .tile-meta {
     @apply text-[11px] font-medium tabular-nums text-steel-faint;
@@ -180,8 +182,8 @@
   .btn-xs { @apply px-2.5 py-1 text-[11px]; }
 
   .card {
-    @apply rounded-[5px] border border-white/[0.1] bg-iron-850 p-5;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 12px 30px -20px rgba(0, 0, 0, 0.9);
+    @apply rounded-[5px] border border-white/[0.08] bg-iron-850 p-5;
+    box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.9);
   }
   .card-title {
     @apply mb-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-steel-dim;

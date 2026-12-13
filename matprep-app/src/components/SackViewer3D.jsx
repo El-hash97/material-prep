@@ -68,7 +68,7 @@ export default function SackViewer3D({ sackId, material, onClose }) {
       <div
         role="dialog"
         aria-label={`Karung ${material} 3D`}
-        className="lichen w-full max-w-[460px] overflow-hidden rounded-[5px] border border-white/[0.12] bg-iron-850 shadow-2xl animate-fadeInScale"
+        className="cast w-full max-w-[460px] overflow-hidden rounded-[5px] border border-white/[0.12] bg-iron-850 shadow-2xl animate-fadeInScale"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">

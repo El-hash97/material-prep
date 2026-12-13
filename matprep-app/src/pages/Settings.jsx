@@ -100,7 +100,7 @@ export default function Settings() {
       </div>
 
       <div className="bento">
-        <section className="tile md:col-span-5">
+        <section className="tile tone-lichen md:col-span-5">
           <div className="tile-head">
             <div>
               <div className="tile-label">Rasio & Ambang</div>
@@ -130,7 +130,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-7">
+        <section className="tile tone-blue md:col-span-7">
           <div className="tile-head">
             <div>
               <div className="tile-label">Ringkasan Konfigurasi</div>
@@ -163,7 +163,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-amber md:col-span-12">
           <div className="tile-head">
             <div>
               <div className="tile-label">Kebutuhan Material per Lot Besar</div>
@@ -217,7 +217,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-lichen md:col-span-12">
           <div className="tile-head">
             <div>
               <div className="tile-label">Tambah Jenis Material</div>
@@ -277,7 +277,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-6">
+        <section className="tile tone-patina md:col-span-6">
           <div className="tile-head">
             <div>
               <div className="tile-label">Ukuran Karung</div>
@@ -304,7 +304,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-6">
+        <section className="tile tone-patina md:col-span-6">
           <div className="tile-head">
             <div>
               <div className="tile-label">Batas Minimum & Kapasitas Tabung</div>
@@ -350,7 +350,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-amber md:col-span-12">
           <div className="tile-head">
             <div>
               <div className="tile-label">Gentani</div>
@@ -428,7 +428,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-lichen md:col-span-12">
           <div className="tile-body">
             <div className="flex flex-wrap gap-2.5">
               <button className="btn btn-primary" onClick={save}><Save size={14} />Simpan Pengaturan</button>

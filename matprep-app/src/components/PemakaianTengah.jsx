@@ -36,7 +36,7 @@ export default function PemakaianTengah({ shift }) {
   }
 
   return (
-    <section className="tile md:col-span-12" aria-labelledby="tengah-title">
+    <section className="tile tone-signal md:col-span-12" aria-labelledby="tengah-title">
       <div className="tile-head">
         <div>
           <div id="tengah-title" className="tile-label">Pemakaian Aktual Setengah Shift</div>

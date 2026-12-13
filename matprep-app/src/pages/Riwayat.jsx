@@ -49,7 +49,7 @@ export default function Riwayat() {
       </div>
 
       <div className="bento mb-3">
-        <section className="tile md:col-span-8">
+        <section className="tile tone-lichen md:col-span-8">
           <div className="tile-head">
             <div>
               <div className="tile-label">Filter Riwayat</div>
@@ -86,7 +86,7 @@ export default function Riwayat() {
           </div>
         </section>
 
-        <section className="tile md:col-span-4">
+        <section className="tile tone-blue md:col-span-4">
           <div className="tile-head">
             <div>
               <div className="tile-label">Ringkasan Hasil</div>
@@ -116,7 +116,7 @@ export default function Riwayat() {
 
       <div className="bento">
         {list.length === 0 ? (
-          <section className="tile md:col-span-12">
+          <section className="tile tone-lichen md:col-span-12">
             <div className="tile-body flex min-h-[260px] flex-col items-center justify-center text-center">
               <FolderOpen size={38} className="mb-3 text-steel-faint/50" />
               <h2 className="font-display text-xl font-semibold text-paper">Tidak ada bon yang cocok</h2>
@@ -137,7 +137,7 @@ export default function Riwayat() {
             const isOpen = expanded[s.id];
 
             return (
-              <section key={s.id} className="tile md:col-span-12">
+              <section key={s.id} className="tile tone-signal md:col-span-12">
                 <div className="tile-body">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">

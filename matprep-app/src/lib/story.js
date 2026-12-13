@@ -42,7 +42,7 @@ export function buildStory(shift, settings) {
   const lines = src.bonLines ?? [];
   const pcsPer = { ...DEFAULT_SETTINGS.pcsPerLotKecil, ...settings.pcsPerLotKecil };
 
-  const products = PRODUCTS.map(p => ({ p, lotKecil: src.lotKecilMap?.[p] ?? 0, color: PRODUCT_TONES[p].bright }));
+  const products = PRODUCTS.map(p => ({ p, lotKecil: src.lotKecilMap?.[p] ?? 0, color: PRODUCT_TONES[p].color }));
   const lotBesar = PRODUCTS.reduce((a, p) => a + (src.lotBesarMap?.[p] ?? 0), 0);
   const pcs = products.reduce((a, x) => a + x.lotKecil * (pcsPer[x.p] ?? 0), 0);
   const aktif = products.filter(x => x.lotKecil > 0);

@@ -140,7 +140,7 @@ export default function Planning() {
       <div className="bento">
         {openShift && <PemakaianTengah key={openShift.id} shift={openShift} />}
 
-        <section className="tile md:col-span-4">
+        <section className="tile tone-lichen md:col-span-4">
           <div className="tile-head">
             <div>
               <div className="tile-label">Informasi Shift</div>
@@ -192,7 +192,7 @@ export default function Planning() {
           </div>
         </section>
 
-        <section className="tile md:col-span-8">
+        <section className="tile tone-amber md:col-span-8">
           <div className="tile-head">
             <div>
               <div className="tile-label">Input Lot Kecil per Produk</div>
@@ -213,7 +213,7 @@ export default function Planning() {
                     key={p}
                     className="rounded-[4px] border bg-iron-900/70 p-3 transition-colors"
                     style={{
-                      borderColor: lk > 0 ? tone.color : 'rgba(28,31,33,0.12)',
+                      borderColor: lk > 0 ? tone.color : 'rgba(255,255,255,0.09)',
                       backgroundColor: lk > 0 ? tone.soft : undefined,
                     }}
                   >
@@ -248,7 +248,7 @@ export default function Planning() {
         </section>
 
         {hasPrevSisa && (
-          <section className="tile md:col-span-12">
+          <section className="tile tone-patina md:col-span-12">
             <div className="tile-head">
               <div>
                 <div className="tile-label">Sisa Stok Sebelumnya</div>
@@ -279,7 +279,7 @@ export default function Planning() {
           </section>
         )}
 
-        <section className="tile md:col-span-12">
+        <section className="tile tone-patina md:col-span-12">
           <div className="tile-head">
             <div>
               <div className="tile-label">Visualisasi Stok · Meja Inokulasi 3D</div>
@@ -297,7 +297,7 @@ export default function Planning() {
         </section>
 
         {hasBon && (
-          <section className="tile md:col-span-12">
+          <section className="tile tone-signal md:col-span-12">
             <div className="tile-head">
               <div>
                 <div className="tile-label">Tabel Bon Material</div>
@@ -444,7 +444,7 @@ export default function Planning() {
         )}
 
         {bonSaved && (
-          <section className="tile md:col-span-12">
+          <section className="tile tone-signal md:col-span-12">
             <div className="tile-body">
               <div className="alert alert-success">
                 <Info size={16} className="mt-0.5 shrink-0" />
