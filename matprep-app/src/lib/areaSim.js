@@ -98,9 +98,9 @@ export function createAreaSim(scene, meja, area) {
 
   // rute (garis putus-putus dari sumber ke tujuan) + kotak sumber
   const RN = 24;
-  const route = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RN }, () => new THREE.Vector3())), new THREE.LineDashedMaterial({ color: 0xf0a32a, dashSize: .08, gapSize: .05 }));
+  const route = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RN }, () => new THREE.Vector3())), new THREE.LineDashedMaterial({ color: 0xe86c30, dashSize: .08, gapSize: .05 }));
   route.visible = false; scene.add(route);
-  const srcBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xf0a32a }));
+  const srcBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xe86c30 }));
   srcBox.visible = false; scene.add(srcBox);
 
   const lastStack = area?.stacks.at(-1);

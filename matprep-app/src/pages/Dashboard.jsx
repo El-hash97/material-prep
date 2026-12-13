@@ -23,7 +23,7 @@ const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, LineElement, PointElement);
 Chart.defaults.font.family = 'Plus Jakarta Sans, sans-serif';
 
-const C = { paper: '#ECE9E2', steel: '#B3BBBE', dim: '#959EA2', faint: '#808A8E', raised: '#1B2125', grid: 'rgba(255,255,255,0.06)' }; // = token tailwind
+const C = { paper: '#1C1F21', steel: '#2E3330', dim: '#3D423E', faint: '#4A4F4A', bar: '#7C8275', grid: 'rgba(28,31,33,0.12)', signal: '#E86C30', danger: '#EB6A5F', tip: '#25292B', tipText: '#EDEEE8', tipSub: '#BEC3B5' }; // grafik di card lichen = token tailwind (lingkup .tile)
 const fmt1 = n => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 // Lot dibulatkan ke bawah (0,1) agar stok tidak dilebih-lebihkan.
 const fmtLot = n => fmt1(Math.floor(n * 10) / 10);
@@ -345,8 +345,8 @@ function Trend({ daily }) {
       {
         label: 'Pemakaian',
         data: daily.map(d => d.total),
-        backgroundColor: daily.map((_, i) => (i === last ? C.paper : C.faint)),
-        hoverBackgroundColor: daily.map((_, i) => (i === last ? C.paper : C.steel)),
+        backgroundColor: daily.map((_, i) => (i === last ? C.signal : C.bar)),
+        hoverBackgroundColor: daily.map((_, i) => (i === last ? C.signal : C.faint)),
         borderRadius: { topLeft: 4, topRight: 4 },
         borderSkipped: 'bottom',
         maxBarThickness: 22,
@@ -376,8 +376,8 @@ function Trend({ daily }) {
       legend: { display: false },
       tooltip: {
         filter: item => item.datasetIndex === 0,
-        backgroundColor: C.raised, borderColor: 'rgba(255,255,255,0.14)', borderWidth: 1,
-        titleColor: C.paper, bodyColor: C.steel, padding: 10, cornerRadius: 3, displayColors: false,
+        backgroundColor: C.tip, borderColor: 'rgba(255,255,255,0.14)', borderWidth: 1,
+        titleColor: C.tipText, bodyColor: C.tipSub, padding: 10, cornerRadius: 3, displayColors: false,
         callbacks: {
           title: items => formatDate(daily[items[0].dataIndex].date),
           label: item => `${fmtNum(item.raw)} kg`,
@@ -489,7 +489,7 @@ export default function Dashboard() {
           </div>
         ))}
 
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
+        <div className="lichen grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
           <Kpi label="Pemakaian" value={kpis.usage.value} unit="kg" foot={<Delta value={kpis.usage.delta} label={periodLabel} />}>
             <Spark values={d.daily.map(x => x.total)} />
           </Kpi>
@@ -507,8 +507,8 @@ export default function Dashboard() {
           >
             <Mix parts={[
               { key: 'Aman', value: kpis.gentani.ok, color: C.dim },
-              { key: 'Waspada', value: kpis.gentani.warn, color: '#F0A32A' },
-              { key: 'Over', value: kpis.gentani.over, color: '#EB6A5F' },
+              { key: 'Waspada', value: kpis.gentani.warn, color: C.signal },
+              { key: 'Over', value: kpis.gentani.over, color: C.danger },
             ]} />
           </Kpi>
         </div>

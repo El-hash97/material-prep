@@ -34,7 +34,7 @@ function NavItem({ item, active, hasNotif, onClick }) {
         className={[
           'flex h-10 w-full items-center gap-3 overflow-hidden rounded-r-[4px] border-l-2 pl-[13px] pr-3 text-left text-sm transition-colors duration-150',
           active
-            ? 'border-l-signal bg-[linear-gradient(90deg,rgba(240,163,42,0.14),rgba(240,163,42,0))] font-semibold text-paper'
+            ? 'border-l-signal bg-signal/[0.12] font-semibold text-paper'
             : 'border-l-transparent font-medium text-steel-dim hover:bg-white/[0.04] hover:text-paper',
         ].join(' ')}
       >

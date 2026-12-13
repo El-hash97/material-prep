@@ -241,7 +241,7 @@ export default function Settings() {
                   {PRODUCTS.map(p => (
                     <label key={p} className="flex cursor-pointer items-center gap-1.5 text-xs text-paper">
                       <input
-                        type="checkbox" className="cursor-pointer accent-[#F0A32A]"
+                        type="checkbox" className="cursor-pointer accent-signal"
                         checked={draft.produks.includes(p)}
                         onChange={e => {
                           setDraft(d => ({

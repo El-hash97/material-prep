@@ -213,7 +213,7 @@ export default function Planning() {
                     key={p}
                     className="rounded-[4px] border bg-iron-900/70 p-3 transition-colors"
                     style={{
-                      borderColor: lk > 0 ? tone.color : 'rgba(255,255,255,0.09)',
+                      borderColor: lk > 0 ? tone.color : 'rgba(28,31,33,0.12)',
                       backgroundColor: lk > 0 ? tone.soft : undefined,
                     }}
                   >

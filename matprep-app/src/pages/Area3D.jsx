@@ -11,7 +11,7 @@ const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, LineElement, PointElement);
 
-const C = { paper: '#ECE9E2', steel: '#B3BBBE', faint: '#808A8E', raised: '#1B2125', grid: 'rgba(255,255,255,0.06)', signal: '#F0A32A' }; // = token tailwind
+const C = { paper: '#1C1F21', steel: '#2E3330', dim: '#3D423E', faint: '#4A4F4A', bar: '#7C8275', grid: 'rgba(28,31,33,0.12)', signal: '#E86C30', danger: '#EB6A5F', tip: '#25292B', tipText: '#EDEEE8', tipSub: '#BEC3B5' }; // grafik di card lichen = token tailwind (lingkup .tile)
 const DAYS = 30;
 
 // Grafik pemakaian aktual harian satu material (shift Closed), rata-rata per hari kerja sebagai garis putus.
@@ -22,7 +22,7 @@ function UsageChart({ daily, material }) {
   const data = {
     labels: daily.map(d => d.date.slice(8)),
     datasets: [
-      { label: material, data: daily.map(d => d.total), backgroundColor: C.signal, hoverBackgroundColor: C.paper, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 22 },
+      { label: material, data: daily.map(d => d.total), backgroundColor: C.signal, hoverBackgroundColor: '#C9551F', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 22 },
       { type: 'line', label: 'Rata-rata', data: daily.map(() => avg), borderColor: C.steel, borderWidth: 1, borderDash: [3, 3], pointRadius: 0, pointHoverRadius: 0 },
     ],
   };
@@ -33,8 +33,8 @@ function UsageChart({ daily, material }) {
       legend: { display: false },
       tooltip: {
         filter: item => item.datasetIndex === 0,
-        backgroundColor: C.raised, borderColor: 'rgba(255,255,255,0.14)', borderWidth: 1,
-        titleColor: C.paper, bodyColor: C.steel, padding: 10, cornerRadius: 3, displayColors: false,
+        backgroundColor: C.tip, borderColor: 'rgba(255,255,255,0.14)', borderWidth: 1,
+        titleColor: C.tipText, bodyColor: C.tipSub, padding: 10, cornerRadius: 3, displayColors: false,
         callbacks: {
           title: items => formatDate(daily[items[0].dataIndex].date),
           label: item => `${fmtNum(item.raw)} kg`,

@@ -126,7 +126,7 @@ export default function StoryLoop({ story }) {
   return (
     <div ref={rootRef} className="flex flex-col gap-2">
       <figure
-        className="relative m-0 aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-white/[0.08] bg-iron-900"
+        className="theme-iron relative m-0 aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-white/[0.08] bg-iron-900"
         onPointerEnter={() => { hoverRef.current = true; }}
         onPointerLeave={() => { hoverRef.current = false; }}
         aria-label={`Animasi alur shift, babak ${beat + 1} dari ${BEATS.length}: ${b.title}`}

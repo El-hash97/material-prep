@@ -38,7 +38,7 @@ export function DashboardSkeleton() {
         <div className="flex flex-col gap-3">
           <Skel className="h-[46px] w-full !rounded-[5px]" />
 
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
+          <div className="lichen grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
             {[0, 1, 2, 3].map(i => (
               <div key={i} className="flex min-w-0 flex-col bg-iron-850 px-4 py-3.5">
                 <Line h="h-[13px]" className="h-2.5 w-20" />

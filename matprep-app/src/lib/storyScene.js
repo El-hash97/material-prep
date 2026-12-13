@@ -14,7 +14,7 @@ import { buildMejaModel, COMP } from './mejaModel';
 const C = {
   floor: 0x171c1f, seam: 0x101417, aisle: 0xb8922c, steel: 0x5d676d, steelDark: 0x2e353a, steelLight: 0xb3bbbe,
   panel: 0xcfd3d4, desk: 0x3a4246, sack: SACKS.default.color, kraft: 0xc8b48c, wood: 0x7a6247, paper: 0xece9e2,
-  amber: 0xf0a32a, danger: 0xeb6a5f, ok: 0x4dbe8a, copper: 0xb8733a, refractory: 0xa7a197, molten: 0xffa53a,
+  amber: 0xe86c30, danger: 0xeb6a5f, ok: 0x4dbe8a, copper: 0xb8733a, refractory: 0xa7a197, molten: 0xffa53a,
   rubber: 0x15181a, forklift: 0xc99a2e, rackUpright: 0x3c5470, rackBeam: 0xb0632c, screenBg: 0x0e1214,
 };
 const SHIFT_COL = { Red: new THREE.Color(C.danger), White: new THREE.Color(0xf4f1ea) };
@@ -57,7 +57,7 @@ export function createStoryScene(container, data, { maxDpr = 1.5, shadows = true
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(0x0e1214, 1);
+  renderer.setClearColor(0x25292b, 1);
   renderer.domElement.style.display = 'block';
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.appendChild(renderer.domElement);
@@ -468,7 +468,7 @@ export function createStoryScene(container, data, { maxDpr = 1.5, shadows = true
     const { ctx } = screen, S = d.screen, W = 1024, H = 600;
     ctx.fillStyle = '#0e1214'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#14191c'; ctx.fillRect(0, 0, W, 78);
-    ctx.fillStyle = '#f0a32a'; ctx.fillRect(28, 24, 30, 30);
+    ctx.fillStyle = '#e86c30'; ctx.fillRect(28, 24, 30, 30);
     ctx.fillStyle = '#090b0c'; ctx.font = `700 17px ${FONT}`; ctx.fillText('MP', 30, 45);
     ctx.fillStyle = '#ece9e2'; ctx.font = `600 30px ${FONT}`;
     ctx.fillText(kind === 'plan' ? 'Plan Produksi' : kind === 'saran' ? 'Saran Pengebonan' : 'Bon Material', 74, 50);
@@ -494,7 +494,7 @@ export function createStoryScene(container, data, { maxDpr = 1.5, shadows = true
       row(122, [[40, 'MATERIAL', { s: 16, c: '#808a8e', w: 600 }], [700, 'SARAN', { s: 16, c: '#808a8e', w: 600, a: 'right' }], [990, 'KARUNG', { s: 16, c: '#808a8e', w: 600, a: 'right' }]]);
       S.saran.forEach((x, i) => {
         const y = 172 + i * 76;
-        row(y, [[40, x.material, { w: 600, s: 28, c: '#ece9e2' }], [700, `${fmtNum(x.kg)} kg`, { w: 700, s: 30, c: '#ece9e2', a: 'right' }], [990, `${fmtNum(x.karung)} krg`, { s: 28, c: '#f0a32a', w: 700, a: 'right' }]]);
+        row(y, [[40, x.material, { w: 600, s: 28, c: '#ece9e2' }], [700, `${fmtNum(x.kg)} kg`, { w: 700, s: 30, c: '#ece9e2', a: 'right' }], [990, `${fmtNum(x.karung)} krg`, { s: 28, c: '#e86c30', w: 700, a: 'right' }]]);
         ctx.fillStyle = '#1b2125'; ctx.fillRect(40, y + 22, 950, 2);
       });
       if (!S.saran.length) row(200, [[40, 'Stok cukup, tidak ada saran bon', { s: 28 }]]);
@@ -502,7 +502,7 @@ export function createStoryScene(container, data, { maxDpr = 1.5, shadows = true
       row(170, [[40, 'Total bon', { s: 24, c: '#959ea2', w: 600 }]]);
       row(250, [[40, `${fmtNum(S.bon.kg)} kg`, { s: 76, c: '#ece9e2', w: 700 }]]);
       row(320, [[40, `${fmtNum(S.bon.karung)} karung · ${S.bon.materials} material`, { s: 30, c: '#b3bbbe' }]]);
-      row(380, [[40, S.bon.delta ? `${S.bon.delta > 0 ? '+' : ''}${fmtNum(S.bon.delta)} karung disesuaikan operator` : 'Sesuai saran', { s: 26, c: S.bon.delta ? '#f0a32a' : '#4dbe8a', w: 600 }]]);
+      row(380, [[40, S.bon.delta ? `${S.bon.delta > 0 ? '+' : ''}${fmtNum(S.bon.delta)} karung disesuaikan operator` : 'Sesuai saran', { s: 26, c: S.bon.delta ? '#e86c30' : '#4dbe8a', w: 600 }]]);
       ctx.fillStyle = '#4dbe8a'; ctx.fillRect(40, 440, 260, 64);
       row(482, [[66, 'BON TERSIMPAN', { s: 24, c: '#090b0c', w: 700 }]]);
       row(482, [[990, 'Cetak → gudang', { s: 24, c: '#959ea2', a: 'right' }]]);
@@ -521,7 +521,7 @@ export function createStoryScene(container, data, { maxDpr = 1.5, shadows = true
       ctx.fillStyle = '#1b2125'; ctx.fillRect(250, y - 30, 240, 42);
       ctx.fillStyle = '#ece9e2'; ctx.font = `700 24px ${FONT}`; ctx.textAlign = 'right'; ctx.fillText(`${fmtNum(Math.round(kg))} kg`, 478, y); ctx.textAlign = 'left';
     });
-    ctx.fillStyle = kind === 'sent' ? '#4dbe8a' : '#f0a32a'; ctx.fillRect(20, H - 70, W - 40, 50);
+    ctx.fillStyle = kind === 'sent' ? '#4dbe8a' : '#e86c30'; ctx.fillRect(20, H - 70, W - 40, 50);
     ctx.fillStyle = '#090b0c'; ctx.font = `700 24px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText(kind === 'sent' ? 'Terkirim ke MatPrep ✓' : 'Kirim pemakaian', W / 2, H - 37); ctx.textAlign = 'left';
     tabletScreen.t.needsUpdate = true;

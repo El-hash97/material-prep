@@ -43,7 +43,7 @@ function buildScene(view, onPick, area, onSim) {
   view.appendChild(labelR.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x111518); scene.fog = new THREE.Fog(0x111518, 14, 30);
+  scene.background = new THREE.Color(0x1b1e20); scene.fog = new THREE.Fog(0x1b1e20, 14, 30);
   const camera = new THREE.PerspectiveCamera(40, 1, .05, 60);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.minDistance = area ? 1.5 : 1; controls.maxDistance = area ? 13 : 8; // zoom out dibatasi supaya kamera tidak terlalu jauh
@@ -90,7 +90,7 @@ function buildScene(view, onPick, area, onSim) {
   // volume klik, outline, label
   const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
   const hoverBox = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }));
-  const selBox = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0xf0a32a }));
+  const selBox = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0xe86c30 }));
   hoverBox.visible = selBox.visible = false; scene.add(hoverBox, selBox);
   const vols = [], tags = [];
   COMP.forEach((c, i) => {
@@ -291,7 +291,7 @@ export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div ref={viewRef} className={`relative overflow-hidden rounded-[4px] border border-white/[0.09] ${area ? 'h-[480px] md:h-[640px]' : 'h-[420px] md:h-[500px]'}`}>
+      <div ref={viewRef} className={`theme-iron relative overflow-hidden rounded-[4px] border border-white/[0.09] ${area ? 'h-[480px] md:h-[640px]' : 'h-[420px] md:h-[500px]'}`}>
         <div className="absolute inset-x-2 top-2 z-10 flex flex-col items-start gap-1.5">
         <div className="flex flex-wrap gap-1.5">
           {CAM_BTNS.map(([k, label]) => (

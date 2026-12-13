@@ -1,32 +1,29 @@
+const v = name => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      // Palet 60/30/10: cast iron (halaman, sidebar) · lichen grey (card/tile) · signal orange (aksen).
+      // Nilai ada di CSS variable (index.css) supaya .tile/.card/.lichen bisa membalik ramp ke lichen terang.
       colors: {
-        // Elevasi gelap (hue baja dingin): halaman → well → tile → raised → hover. Lihat DESIGN.md untuk rasio kontras.
-        iron: {
-          950: '#090B0C', // halaman
-          900: '#0E1214', // sidebar, input, well
-          850: '#14191C', // tile
-          800: '#1B2125', // header tabel, tooltip, raised
-          750: '#222A2E', // hover (jangan pakai steel-faint di atasnya)
-          700: '#2C353A', // track meter, scrollbar
-          600: '#3A444A', // scrollbar hover
-          500: '#59636A', // border input (3:1 di well)
-        },
-        paper: '#ECE9E2',
-        // Tier teks, semuanya ≥ 4.5:1 di tile & raised: paper 14.6 · steel 9.1 · dim 6.5 · faint 5.0
-        steel: {
-          DEFAULT: '#B3BBBE',
-          dim: '#959EA2',
-          faint: '#808A8E',
-        },
-        signal: '#F0A32A',
-        danger: '#EB6A5F',
-        success: '#4DBE8A',
-        info: '#7AA8EE',
+        iron: Object.fromEntries([950, 900, 850, 800, 750, 700, 600, 500].map(k => [k, v(`iron-${k}`)])),
+        paper: v('paper'),
+        steel: { DEFAULT: v('steel'), dim: v('steel-dim'), faint: v('steel-faint') },
+        signal: v('signal'),
+        danger: v('danger'),
+        success: v('success'),
+        info: v('info'),
+        white: v('ink'), // garis tipis & tint: putih di atas besi, gelap di atas lichen
+      },
+      // Teks semantik pakai versi "ink" yang lolos kontras di permukaan masing-masing.
+      textColor: {
+        signal: v('signal-ink'),
+        danger: v('danger-ink'),
+        success: v('success-ink'),
+        info: v('info-ink'),
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

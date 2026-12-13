@@ -5,6 +5,55 @@
 @tailwind utilities;
 
 @layer base {
+  /* Palet 60/30/10. Kanal RGB supaya modifier opasitas Tailwind (bg-iron-900/70) tetap jalan.
+     Cast iron (60): halaman, sidebar, kontrol di luar card. Teks sekunder di atas besi = lichen grey. */
+  :root, .theme-iron {
+    --iron-950: 31 34 36;    /* #1F2224 halaman */
+    --iron-900: 37 41 43;    /* #25292B sidebar, input, well */
+    --iron-850: 44 48 50;    /* #2C3032 */
+    --iron-800: 51 56 58;    /* #33383A raised, tooltip */
+    --iron-750: 59 64 67;    /* #3B4043 hover */
+    --iron-700: 71 77 80;    /* #474D50 track, scrollbar */
+    --iron-600: 85 91 95;    /* #555B5F */
+    --iron-500: 110 117 121; /* #6E7579 border input */
+    --paper: 237 238 232;    /* #EDEEE8 */
+    --steel: 190 195 181;    /* #BEC3B5 lichen grey */
+    --steel-dim: 176 181 167;
+    --steel-faint: 159 164 151; /* ≥4.5:1 di halaman & raised */
+    --ink: 255 255 255;
+    --signal: 232 108 48;    /* #E86C30 signal orange */
+    --danger: 235 106 95;
+    --success: 77 190 138;
+    --info: 122 168 238;
+    --signal-ink: 240 130 80;  /* teks aksen: lolos 4.5:1 juga di raised */
+    --danger-ink: 240 128 118;
+    --success-ink: 94 204 152;
+    --info-ink: 140 180 240;
+    --focus: 232 108 48;
+  }
+  /* Lichen grey (30): semua card/tile/panel. Ramp dibalik: permukaan terang, teks cast iron.
+     Semua teks ≥4.5:1 di #BEC3B5: paper 9.2 · steel 7.1 · dim 5.7 · faint 4.6. */
+  .tile, .card, .lichen {
+    --iron-950: 28 31 33;    /* teks di atas aksen, overlay gelap */
+    --iron-900: 208 212 199; /* input, well */
+    --iron-850: 190 195 181; /* #BEC3B5 card */
+    --iron-800: 175 180 166; /* header tabel */
+    --iron-750: 166 171 157; /* hover */
+    --iron-700: 152 157 143; /* track meter */
+    --iron-600: 135 140 127;
+    --iron-500: 110 116 100; /* border input */
+    --paper: 28 31 33;
+    --steel: 46 51 48;
+    --steel-dim: 61 66 62;
+    --steel-faint: 74 79 74;
+    --ink: 28 31 33;
+    --signal-ink: 131 48 7;
+    --danger-ink: 143 31 21;
+    --success-ink: 26 85 51;
+    --info-ink: 33 74 134;
+    --focus: 131 48 7;
+    color: rgb(var(--paper));
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   html {
@@ -16,13 +65,8 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    background-color: #090B0C;
-    color: #ECE9E2;
-    background-image:
-      radial-gradient(900px 520px at 12% -8%, rgba(240, 163, 42, 0.07), transparent 62%),
-      radial-gradient(720px 460px at 96% 4%, rgba(110, 159, 232, 0.045), transparent 60%);
-    background-size: auto, auto;
-    background-attachment: fixed;
+    background-color: rgb(var(--iron-950));
+    color: rgb(var(--paper));
   }
 
   h1, h2, h3, h4 {
@@ -30,23 +74,23 @@
     letter-spacing: 0.005em;
   }
 
-  ::selection { background: #F0A32A; color: #090B0C; }
+  ::selection { background: rgb(var(--signal)); color: rgb(28 31 33); }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2C353A #0E1214;
+    scrollbar-color: rgb(var(--iron-700)) rgb(var(--iron-900));
   }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: #0E1214; }
+  ::-webkit-scrollbar-track { background: rgb(var(--iron-900)); }
   ::-webkit-scrollbar-thumb {
-    background: #2C353A;
-    border: 2px solid #0E1214;
+    background: rgb(var(--iron-700));
+    border: 2px solid rgb(var(--iron-900));
     border-radius: 8px;
   }
-  ::-webkit-scrollbar-thumb:hover { background: #3A444A; }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(var(--iron-600)); }
 
   :focus-visible {
-    outline: 2px solid rgba(240, 163, 42, 0.85);
+    outline: 2px solid rgb(var(--focus));
     outline-offset: 2px;
   }
 
@@ -54,7 +98,7 @@
   input[type=number]::-webkit-outer-spin-button,
   input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-  input, select, textarea { caret-color: #F0A32A; }
+  input, select, textarea { caret-color: rgb(var(--signal-ink)); }
 }
 
 @layer components {
@@ -64,8 +108,8 @@
   .bento > * { min-width: 0; }
 
   .tile {
-    @apply relative rounded-[5px] border border-white/[0.08] bg-iron-850;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 30px -24px rgba(0, 0, 0, 0.9);
+    @apply relative rounded-[5px] border border-white/[0.1] bg-iron-850;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 12px 30px -20px rgba(0, 0, 0, 0.9);
   }
 
   .tile-head {
@@ -113,7 +157,7 @@
            disabled:cursor-not-allowed disabled:opacity-45;
   }
   .btn-primary {
-    @apply bg-signal text-iron-950 hover:bg-[#FFB84D] active:bg-[#D98F1F];
+    @apply bg-signal text-iron-950 hover:bg-[#F07E46] active:bg-[#CF5A22];
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
   .btn-success {
@@ -136,8 +180,8 @@
   .btn-xs { @apply px-2.5 py-1 text-[11px]; }
 
   .card {
-    @apply rounded-[5px] border border-white/[0.08] bg-iron-850 p-5;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 30px -24px rgba(0, 0, 0, 0.9);
+    @apply rounded-[5px] border border-white/[0.1] bg-iron-850 p-5;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 12px 30px -20px rgba(0, 0, 0, 0.9);
   }
   .card-title {
     @apply mb-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-steel-dim;
@@ -156,17 +200,17 @@
   }
   .badge-open   { @apply border-signal/35 bg-signal/10 text-signal; }
   .badge-closed { @apply border-success/30 bg-success/10 text-success; }
-  .badge-red    { @apply border-danger/30 bg-danger/10 text-[#F58980]; }
-  .badge-white  { @apply border-info/30 bg-info/10 text-[#A9C4F2]; }
-  .badge-over   { @apply border-danger/45 bg-danger/15 text-[#FF9A92]; }
+  .badge-red    { @apply border-danger/30 bg-danger/10 text-danger; }
+  .badge-white  { @apply border-info/30 bg-info/10 text-info; }
+  .badge-over   { @apply border-danger/45 bg-danger/15 text-danger; }
 
   .alert {
     @apply mb-4 flex items-start gap-2.5 rounded-[4px] border p-3.5 text-sm;
   }
-  .alert-warning { @apply border-signal/25 bg-signal/[0.07] text-[#F4C878]; }
-  .alert-success { @apply border-success/25 bg-success/[0.07] text-[#8FDDB8]; }
-  .alert-info    { @apply border-info/25 bg-info/[0.07] text-[#A9C4F2]; }
-  .alert-danger  { @apply border-danger/30 bg-danger/[0.08] text-[#F5A19A]; }
+  .alert-warning { @apply border-signal/25 bg-signal/[0.07] text-signal; }
+  .alert-success { @apply border-success/25 bg-success/[0.07] text-success; }
+  .alert-info    { @apply border-info/25 bg-info/[0.07] text-info; }
+  .alert-danger  { @apply border-danger/30 bg-danger/[0.08] text-danger; }
 
   .well {
     @apply rounded-[4px] border border-white/[0.09] bg-iron-900/70 p-3;
@@ -197,8 +241,8 @@
   .stripe-accent {
     background-image: repeating-linear-gradient(
       -45deg,
-      rgba(240, 163, 42, 0.9) 0px,
-      rgba(240, 163, 42, 0.9) 6px,
+      rgb(var(--signal) / 0.9) 0px,
+      rgb(var(--signal) / 0.9) 6px,
       transparent 6px,
       transparent 12px
     );
@@ -269,7 +313,7 @@
   position: absolute; left: calc(100% + 10px); top: 50%; z-index: 50;
   transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap;
   padding: 5px 9px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #1B2125; color: #ECE9E2; font-size: 12px; font-weight: 600;
+  background: rgb(var(--iron-800)); color: rgb(var(--paper)); font-size: 12px; font-weight: 600;
   box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.9);
   transition: opacity 120ms ease, transform 120ms ease;
 }
@@ -285,8 +329,8 @@
    Muncul setelah 120ms agar pemuatan cepat tidak berkedip. Reduced motion: blok diam. */
 .skel {
   border-radius: 4px;
-  background-color: #1B2125;
-  background-image: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.06) 50%, transparent 60%);
+  background-color: rgb(var(--iron-800));
+  background-image: linear-gradient(100deg, transparent 40%, rgb(var(--ink) / 0.06) 50%, transparent 60%);
   background-size: 200vw 100%;
   background-attachment: fixed;
   background-repeat: no-repeat;
@@ -305,15 +349,15 @@
 .flow-dot {
   position: absolute; left: 0; top: 1px; display: grid; place-items: center;
   width: 20px; height: 20px; border-radius: 999px; font-size: 10px; font-weight: 700;
-  border: 1px solid #3A444A; color: #808A8E; background: #0E1214;
+  border: 1px solid rgb(var(--iron-600)); color: rgb(var(--steel-faint)); background: rgb(var(--iron-900));
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
-.flow-step[data-state="done"] .flow-dot { background: #2C353A; border-color: #2C353A; color: #ECE9E2; }
-.flow-step[data-state="now"] .flow-dot { background: #F0A32A; border-color: #F0A32A; color: #090B0C; animation: matprep-flow-pulse 1.6s ease-out infinite; }
-@keyframes matprep-flow-pulse { 0% { box-shadow: 0 0 0 0 rgba(240, 163, 42, 0.45); } 100% { box-shadow: 0 0 0 8px rgba(240, 163, 42, 0); } }
-.flow-rail { position: absolute; left: 9.5px; top: 23px; bottom: -3px; width: 1px; background: #2C353A; overflow: hidden; }
-.flow-rail > span { position: absolute; inset: 0; transform-origin: top; background: #959EA2; }
-.flow-step[data-state="now"] .flow-rail > span { background: #F0A32A; }
+.flow-step[data-state="done"] .flow-dot { background: rgb(var(--iron-700)); border-color: rgb(var(--iron-700)); color: rgb(var(--paper)); }
+.flow-step[data-state="now"] .flow-dot { background: rgb(var(--signal)); border-color: rgb(var(--signal)); color: rgb(28 31 33); animation: matprep-flow-pulse 1.6s ease-out infinite; }
+@keyframes matprep-flow-pulse { 0% { box-shadow: 0 0 0 0 rgb(var(--signal) / 0.45); } 100% { box-shadow: 0 0 0 8px rgb(var(--signal) / 0); } }
+.flow-rail { position: absolute; left: 9.5px; top: 23px; bottom: -3px; width: 1px; background: rgb(var(--iron-700)); overflow: hidden; }
+.flow-rail > span { position: absolute; inset: 0; transform-origin: top; background: rgb(var(--steel-dim)); }
+.flow-step[data-state="now"] .flow-rail > span { background: rgb(var(--signal)); }
 .flow-desc { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 240ms ease; }
 .flow-desc > span { min-height: 0; overflow: hidden; }
 .flow-step[data-state="now"] .flow-desc { grid-template-rows: 1fr; opacity: 1; }
