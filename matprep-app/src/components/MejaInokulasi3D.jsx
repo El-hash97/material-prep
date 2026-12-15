@@ -13,13 +13,13 @@ const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-r
 const IDX = Object.fromEntries(ITEMS.map((c, i) => [c.material, i]));
 const where = i => ITEMS[i].where ?? (i < 3 ? `Box kiri depan · kompartemen ${i + 1}` : `Hopper depan no. ${i - 2}`);
 
-// Logika sama dengan tabung stok lama: mode 'pre' | 'plan' (orange = rencana bon) | 'saved'
+// Logika sama dengan tabung stok lama: mode 'pre' | 'plan' (orange = rencana bon)
 function levels(lines, stokMinimum, kapasitas, mode) {
   const sharedMax = Math.max(0, ...lines.map(l => l.sisaStok + (mode === 'pre' ? 0 : effBonFinal(l))));
   return Object.fromEntries(lines.map(l => {
     const min = stokMinimum[l.material] ?? 0;
     const bon = mode === 'pre' ? 0 : effBonFinal(l);
-    const solid = mode === 'saved' ? l.sisaStok + bon : l.sisaStok;
+    const solid = l.sisaStok;
     const planTop = l.sisaStok + bon;
     // kapasitas manual dari Settings; kosong: 3 × minimum; kosong juga: skala bersama (stok terbesar)
     const cap = Math.max(kapasitas[l.material] || 3 * min || sharedMax, planTop);

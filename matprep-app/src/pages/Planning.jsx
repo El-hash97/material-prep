@@ -2,7 +2,8 @@ import { RefreshCw, Save, Printer, Package, Plus, Minus, RotateCcw, AlertTriangl
 import useStore from '../store/useStore';
 import { db } from '../store/db';
 import { PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { buildBonLines, calcLotBesar, getAllMaterials, effBonFinal, fmtNum, formatDate, genId, todayStr, karungOf, karungKeMinimum } from '../lib/calc';
+import { buildBonLines, calcLotBesar, effBonFinal, fmtNum, formatDate, genId, todayStr, karungOf, karungKeMinimum } from '../lib/calc';
+import { stockRows } from '../lib/dashboard';
 import { printBon } from '../lib/print';
 import MaterialIcon from '../components/MaterialIcon';
 import { lazy, Suspense, useState } from 'react';
@@ -78,12 +79,12 @@ export default function Planning() {
   }
 
   const hasBon = calculatedBonLines.length > 0 && !bonSaved;
-  const tubeMode = hasBon ? 'plan' : calculatedBonLines.length > 0 ? 'saved' : 'pre';
-  const tubeLines = calculatedBonLines.length > 0
+  // Tanpa rencana bon: stok sekarang, sama dengan Dashboard dan Area 3D (shift Open = sisa + bon − pemakaian).
+  const stock = hasBon ? [] : stockRows(db.getShifts(), settings);
+  const tubeLines = hasBon
     ? calculatedBonLines
-    : getAllMaterials(settings).map(material => ({
-        material, sisaStok: prevSisaMap[material] ?? 0, totalTepat: 0, bonFinal: 0, bonFinalOverride: null,
-      }));
+    : stock.map(r => ({ material: r.material, sisaStok: r.stok, totalTepat: 0, bonFinal: 0, bonFinalOverride: null }));
+  const tubeCap = hasBon ? settings.kapasitasTabung : Object.fromEntries(stock.map(r => [r.material, r.cap]));
   const zeroMats =calculatedBonLines.filter(l => effBonFinal(l) === 0 && l.totalTepat > 0).map(l => l.material);
 
   let totTepat = 0, totFinal = 0, totSisa = 0, totSaran = 0, totKarung = 0;
@@ -284,14 +285,14 @@ export default function Planning() {
             <div>
               <div className="tile-label">Visualisasi Stok · Meja Inokulasi 3D</div>
               <div className="mt-1.5 text-[11px] text-steel-faint">
-                Isi kompartemen = stok (kg). {hasBon ? 'Orange transparan = rencana bon, jadi hijau setelah bon disimpan.' : 'Tekan Hitung Bon untuk melihat rencana bon.'}
+                {hasBon ? 'Isi kompartemen = sisa stok (kg). Orange transparan = rencana bon, jadi hijau setelah bon disimpan.' : 'Isi kompartemen = stok sekarang (kg), sama dengan Dashboard. Tekan Hitung Bon untuk melihat rencana bon.'}
               </div>
             </div>
             <span className="chip text-steel-dim">Batas minimum</span>
           </div>
           <div className="tile-body">
             <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Memuat meja inokulasi 3D…</span><Skel className="h-[420px] w-full md:h-[500px]" /></div>}>
-              <MejaInokulasi3D lines={tubeLines} stokMinimum={settings.stokMinimum} kapasitas={settings.kapasitasTabung} mode={tubeMode} />
+              <MejaInokulasi3D lines={tubeLines} stokMinimum={settings.stokMinimum} kapasitas={tubeCap} mode={hasBon ? 'plan' : 'pre'} />
             </Suspense>
           </div>
         </section>
