@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Save, TriangleAlert, CircleAlert, CircleCheck, Timer } from 'lucide-react';
 import { db } from '../store/db';
-import { tengahShift, fmtNum, formatDate } from '../lib/calc';
+import { tengahShift, lotKg, fmtNum, formatDate } from '../lib/calc';
 import MaterialIcon from './MaterialIcon';
 
 const STATUS = {
@@ -19,7 +19,11 @@ export default function PemakaianTengah({ shift }) {
   const [savedAt, setSavedAt] = useState(shift.pemakaianTengahAt ?? null);
   const [dirty, setDirty] = useState(false);
 
-  const rows = shift.bonLines.map(l => ({ line: l, ...tengahShift(l, draft[l.material]) }));
+  const rows = shift.bonLines.map(l => {
+    const r = { line: l, ...tengahShift(l, draft[l.material]) };
+    const kg = lotKg(shift, l.material); // catatan CASPER lebih baru daripada input setengah shift (sama dengan Dashboard)
+    return kg === null ? r : { ...r, stokSekarang: Math.max(0, r.tersedia - kg) };
+  });
   const habis = rows.filter(r => r.status === 'habis');
   const diisi = rows.filter(r => r.status !== null).length;
 

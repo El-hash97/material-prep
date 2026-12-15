@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar';
 import Modal from './components/Modal';
 import logoSmall from './assets/brand/matprep-symbol-small.svg';
 import { DashboardSkeleton, BootError } from './components/LoadState';
+import Masuk from './components/Masuk';
 import Dashboard from './pages/Dashboard';
 import Area3D from './pages/Area3D';
 import Planning from './pages/Planning';
@@ -20,10 +21,12 @@ const PAGES = {
   settings: Settings,
 };
 
-// boot: 'loading' (skeleton) | 'error' (kartu error) | 'ready' (halaman). Diatur main.jsx selama db.init().
+// boot: 'loading' (skeleton) | 'error' (kartu error) | 'masuk' (layar PIN) | 'ready' (halaman). Diatur main.jsx selama db.init().
 export default function App({ boot = 'ready', onRetry }) {
   const { page, sidebarCollapsed, sidebarMobileOpen, setSidebarMobileOpen, currentBonId } = useStore();
   const PageComponent = PAGES[page] ?? Dashboard;
+
+  if (boot === 'masuk') return <Masuk onMasuk={onRetry} />;
 
   const mainMargin = sidebarCollapsed ? 'md:ml-[68px]' : 'md:ml-[236px]';
 

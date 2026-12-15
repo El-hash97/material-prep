@@ -6,7 +6,7 @@ import {
 import { Bar } from 'react-chartjs-2';
 import {
   Plus, ArrowRight, ChevronRight, ChevronDown, ChevronUp, Database,
-  TriangleAlert, CircleAlert, CircleCheck, CircleDashed, Timer,
+  TriangleAlert, CircleAlert, CircleCheck, CircleDashed, Timer, RefreshCw,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { db } from '../store/db';
@@ -17,6 +17,7 @@ import { buildStory } from '../lib/story';
 import StoryLoop from '../components/StoryLoop';
 import { Skel } from '../components/LoadState';
 import MaterialIcon from '../components/MaterialIcon';
+import CatatanLot from '../components/CatatanLot';
 
 const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
@@ -148,6 +149,8 @@ function StockRow({ r, i }) {
         <div className="truncate text-[11px] text-steel-faint">
           <span className="sm:hidden">{fmtNum(r.stok)} kg · </span>
           {r.min > 0 ? `min ${fmtNum(r.min)} kg` : 'minimum belum diatur'}
+          {r.over && <span className="font-semibold text-danger"> · over-use {fmtNum(r.terpakai - r.tersedia)} kg</span>}
+          {r.terpakai !== null && !r.over && ` · terpakai ${fmtNum(r.terpakai)} kg`}
           {r.projected && (r.akhir < 0
             ? <span className="font-semibold text-danger"> · akhir shift kurang ±{fmtNum(Math.round(-r.akhir))} kg</span>
             : ` · akhir shift ≈ ${fmtNum(Math.round(r.akhir))} kg`)}
@@ -416,6 +419,7 @@ export default function Dashboard() {
   const setCurrentBonId = useStore(s => s.setCurrentBonId);
   const [period, setPeriod] = useState(7);
   const [showAllStock, setShowAllStock] = useState(false);
+  const [segar, setSegar] = useState({ n: 0, sibuk: false, gagal: false }); // n: versi data, naik tiap Segarkan
 
   const settings = db.getSettings();
   const shifts = db.getShifts();
@@ -427,10 +431,18 @@ export default function Dashboard() {
   const lastClosed = db.getLastClosed();
   const story = buildStory(activeShift ?? shifts[0] ?? null, settings);
 
-  // 3D: shift Open = sisa + bon (mode saved); tanpa shift Open = sisa akhir shift Closed terakhir
-  const stockLines = activeShift
-    ? activeShift.bonLines
-    : d.stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
+  // 3D: stok dan skala yang sama dengan daftar stok (shift Open: sudah dikurangi pemakaian)
+  const stockLines = d.stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
+  const stockCap = Object.fromEntries(d.stock.map(r => [r.material, r.cap]));
+
+  const menunggu = new Map();
+  for (const r of db.getLotMenunggu()) menunggu.set(r.material, (menunggu.get(r.material) ?? 0) + r.kg);
+
+  async function segarkan() {
+    setSegar(s => ({ ...s, sibuk: true }));
+    const gagal = await db.refresh().then(() => false, e => { console.error(e); return true; });
+    setSegar(s => ({ n: s.n + 1, sibuk: false, gagal }));
+  }
 
   const stockShown = showAllStock ? d.stock : d.stock.slice(0, 6);
   const unsetCount = d.stock.filter(r => r.status === 'unset').length;
@@ -457,6 +469,9 @@ export default function Dashboard() {
               </button>
             ))}
           </div>
+          <button className="btn btn-outline btn-sm" onClick={segarkan} disabled={segar.sibuk}>
+            <RefreshCw size={14} className={segar.sibuk ? 'animate-spin' : ''} />{segar.sibuk ? 'Memuat…' : 'Segarkan'}
+          </button>
           {activeShift ? (
             <button className="btn btn-primary btn-sm" onClick={() => { setCurrentBonId(activeShift.id); navigate('tutup-shift'); }}>
               Tutup Shift {activeShift.shift}<ArrowRight size={14} />
@@ -470,6 +485,15 @@ export default function Dashboard() {
       </div>
 
       <div className="flex flex-col gap-3">
+        {segar.gagal && (
+          <div className="alert alert-danger !mb-0" role="alert"><TriangleAlert size={16} className="mt-0.5 shrink-0" /><span>Data terbaru belum bisa diambil. Yang tampil adalah data sebelumnya.</span></div>
+        )}
+        {menunggu.size > 0 && (
+          <div className="alert alert-info !mb-0" role="status">
+            <CircleAlert size={16} className="mt-0.5 shrink-0" />
+            <span>Pemakaian CASPER menunggu shift: <strong>{[...menunggu].map(([m, kg]) => `${m} ${fmtNum(kg)} kg`).join(', ')}</strong>. Otomatis masuk ke bon berikutnya yang disimpan.</span>
+          </div>
+        )}
         {hasData && (d.attention.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-[5px] border border-danger/30 bg-danger/[0.07] px-3 py-2.5 text-xs text-paper" role="status">
             <span className="mr-1 font-bold">{d.attention.length} perlu tindakan</span>
@@ -520,7 +544,7 @@ export default function Dashboard() {
             <TileHead
               label="Stok material"
               meta={activeShift
-                ? `Shift ${activeShift.shift} ${formatDate(activeShift.tanggal)} · sisa + bon · urut dari paling kritis`
+                ? `Shift ${activeShift.shift} ${formatDate(activeShift.tanggal)} · sisa + bon − pemakaian · urut dari paling kritis`
                 : lastClosed ? `Sisa akhir shift ${lastClosed.shift} ${formatDate(lastClosed.tanggal)} · urut dari paling kritis` : 'Belum ada data stok'}
             />
             <div className="tile-body">
@@ -556,14 +580,16 @@ export default function Dashboard() {
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
+          {activeShift && <CatatanLot key={`${activeShift.id}-${segar.n}`} shiftId={activeShift.id} />}
+
           <section className="tile tone-patina md:col-span-12">
             <TileHead
               label="Meja inokulasi"
-              meta={activeShift ? `3D interaktif · shift ${activeShift.shift} · sisa + bon per kompartemen` : '3D interaktif · sisa akhir shift terakhir per kompartemen'}
+              meta={activeShift ? `3D interaktif · shift ${activeShift.shift} · stok sekarang per kompartemen` : '3D interaktif · sisa akhir shift terakhir per kompartemen'}
             />
             <div className="tile-body">
               <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Memuat meja inokulasi 3D…</span><Skel className="h-[420px] w-full md:h-[500px]" /></div>}>
-                <MejaInokulasi3D lines={stockLines} stokMinimum={settings.stokMinimum} kapasitas={settings.kapasitasTabung} mode={activeShift ? 'saved' : 'pre'} />
+                <MejaInokulasi3D lines={stockLines} stokMinimum={settings.stokMinimum} kapasitas={stockCap} mode="pre" />
               </Suspense>
             </div>
           </section>

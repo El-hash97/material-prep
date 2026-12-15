@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot, materialUsageDaily } = await vite.ssrLoadModule('/src/lib/dashboard.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
-const { karungOf, karungKeMinimum, tengahShift } = await vite.ssrLoadModule('/src/lib/calc.js');
+const { karungOf, karungKeMinimum, tengahShift, gentaniUsage } = await vite.ssrLoadModule('/src/lib/calc.js');
 
 // Pemakaian setengah shift: tersedia = sisa 20 + bon 100 = 120, rencana 100
 const tl = { sisaStok: 20, bonFinal: 100, bonFinalOverride: null, totalTepat: 100 };
@@ -136,6 +136,23 @@ assert.deepEqual(bt.materials.map(m => [m.material, m.kg, m.karung]), [['LMC', 1
 assert.deepEqual(bt.materials[0].parts, [{ bon: 0, kg: 125, karung: 5 }, { bon: 1, kg: 50, karung: 2 }]);
 assert.deepEqual([bt.kg, bt.karung], [235, 9]);
 assert.deepEqual(bonToday([], today), { bons: [], materials: [], kg: 0, karung: 0 });
+
+// Catatan CASPER: stok = sisa 20 + bon 200 − terpakai 60; mengalahkan input setengah shift; skala batang tetap dari yang tersedia
+const denganLot = (lot, o = {}) => ({
+  id: 'L', tanggal: today, shift: 'Red', status: 'Open', lotBesarMap: { '2TR': 2 }, lotKecilMap: { '2TR': 6 }, pemakaianTengah: { LMC: 10 },
+  bonLines: [line('LMC', { sisaStok: 20, bonFinal: 200, totalTepat: 200 })], lot, ...o,
+});
+const lotLmc = [{ shiftId: 'L', produk: '2TR', material: 'LMC', kg: 60, lot: 0.5 }];
+const barisLmc = lot => buildDashboard([denganLot(lot)], settings, 7, today).stock.find(r => r.material === 'LMC');
+assert.equal(barisLmc(undefined).stok, 210);
+const bl = barisLmc(lotLmc);
+assert.deepEqual([bl.tersedia, bl.terpakai, bl.stok, bl.akhir, bl.over], [220, 60, 160, 20, false]); // sisa kebutuhan 200 − 60 = 140
+const habis = barisLmc([...lotLmc, { ...lotLmc[0], produk: '1TR', kg: 200 }]);
+assert.deepEqual([habis.terpakai, habis.stok, habis.over], [260, 0, true]);
+// Gentani ikut catatan, juga di shift Open: batas = 100 kg/lot besar × 0,5 lot
+const gl = gentaniUsage([denganLot(lotLmc)], settings).find(g => g.material === 'LMC');
+assert.deepEqual([gl.pemakaian, gl.batas, gl.status], [60, 50, 'over']);
+assert.equal(gentaniUsage([denganLot(undefined)], settings).find(g => g.material === 'LMC').pct, null);
 
 // Animasi alur shift
 const { buildStory, beatAt, BEATS, LOOP, PALLET_MAX } = await vite.ssrLoadModule('/src/lib/story.js');

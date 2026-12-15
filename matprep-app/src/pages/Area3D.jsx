@@ -69,11 +69,9 @@ export default function Area3D() {
   const settings = db.getSettings();
   const shifts = db.getShifts();
   const today = todayStr();
-  const { activeShift, stock } = buildDashboard(shifts, settings, 7, today);
-  // sama dengan Dashboard: shift Open = sisa + bon; tanpa shift Open = sisa akhir shift terakhir
-  const lines = activeShift
-    ? activeShift.bonLines
-    : stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
+  const { stock } = buildDashboard(shifts, settings, 7, today);
+  // sama dengan Dashboard: shift Open = sisa + bon − pemakaian; tanpa shift Open = sisa akhir shift terakhir
+  const lines = stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
 
   // riwayat per jenis material: default material dengan pemakaian terbesar; klik di 3D/daftar/chip mengganti
   const history = Object.fromEntries(lines.map(l => [l.material, materialUsageDaily(shifts, l.material, today, DAYS)]));
@@ -92,7 +90,7 @@ export default function Area3D() {
       <section className="tile tone-patina">
         <div className="tile-body">
           <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Memuat area 3D…</span><Skel className="h-[480px] w-full md:h-[640px]" /></div>}>
-            <MejaInokulasi3D area lines={lines} stokMinimum={settings.stokMinimum} kapasitas={settings.kapasitasTabung} mode={activeShift ? 'saved' : 'pre'} onSelect={setPicked} />
+            <MejaInokulasi3D area lines={lines} stokMinimum={settings.stokMinimum} kapasitas={Object.fromEntries(stock.map(r => [r.material, r.cap]))} mode="pre" onSelect={setPicked} />
           </Suspense>
         </div>
       </section>

@@ -9,6 +9,7 @@ function devApi(env) {
     name: 'dev-api',
     apply: 'serve',
     async configureServer(server) {
+      if (server.config.server.middlewareMode) return // dipakai skrip cek, bukan server dev: jangan buka database
       if (env.LOCAL_DB === '1') {
         const { pasangDbLokal } = await import('./tools/db-lokal.mjs')
         await pasangDbLokal()

@@ -86,16 +86,32 @@ export function fmtGentani(kgPcs) {
   return { value: n, unit: 'kg/pcs' };
 }
 
+// Kg terpakai suatu material menurut catatan CASPER di shift ini (shift.lot); null bila tidak ada catatan.
+export function lotKg(shift, material) {
+  const r = (shift?.lot ?? []).filter(x => x.material === material);
+  return r.length ? Math.round(r.reduce((a, x) => a + x.kg, 0) * 1e6) / 1e6 : null;
+}
+
 // Pemakaian aktual vs batas gentani (pcs produksi × kg/pcs) dari bon Closed.
 // Gentani dihitung otomatis dari kebutuhan material, rasio konversi, dan pcs per lot kecil.
 // Bon dengan pemakaianAktual kosong untuk suatu material tidak dihitung untuk material itu.
-export function gentaniUsage(closedShifts, settings) {
+// Material yang punya catatan CASPER memakai catatan itu (juga di shift Open): batas = kebutuhan per lot besar × lot tercatat.
+export function gentaniUsage(shifts, settings) {
   const pcs = { ...DEFAULT_SETTINGS.pcsPerLotKecil, ...settings.pcsPerLotKecil };
   const gentani = calcGentani(settings);
   const ambang = settings.ambangWaspada ?? 90;
   return getAllMaterials(settings).map(material => {
     let pemakaian = 0, batas = 0;
-    for (const s of closedShifts) {
+    for (const s of shifts) {
+      const catatan = (s.lot ?? []).filter(r => r.material === material);
+      if (catatan.length) {
+        for (const r of catatan) {
+          pemakaian += r.kg;
+          batas += (settings.materials[r.produk]?.[material] ?? 0) * r.lot;
+        }
+        continue;
+      }
+      if (s.status === 'Open') continue;
       const line = s.bonLines.find(l => l.material === material);
       if (!line || line.pemakaianAktual === null || line.pemakaianAktual === undefined) continue;
       pemakaian += line.pemakaianAktual;

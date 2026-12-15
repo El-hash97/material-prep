@@ -1,5 +1,5 @@
 import { PRODUCTS, DEFAULT_SETTINGS } from '../constants/defaults';
-import { getAllMaterials, effBonFinal, gentaniUsage, karungOf } from './calc';
+import { getAllMaterials, effBonFinal, gentaniUsage, karungOf, lotKg } from './calc';
 
 // Tanggal disimpan sebagai 'YYYY-MM-DD'; aritmetika hari memakai UTC agar tidak bergeser zona waktu.
 export function addDays(dateStr, n) {
@@ -15,7 +15,7 @@ export const deltaPct = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 :
 
 const SEVERITY = { crit: 0, warn: 1, ok: 2, unset: 3 };
 
-// Stok per material: shift Open = sisa + bon − pemakaian setengah shift (stok di meja sekarang); tanpa shift Open = sisa akhir shift
+// Stok per material: shift Open = sisa + bon − pemakaian (catatan CASPER; tanpa catatan: input setengah shift); tanpa shift Open = sisa akhir shift
 // Closed terakhir. Status & "cukup untuk" dari stok sekarang. Proyeksi akhir shift (stok − kebutuhan tepat)
 // hanya informasi: bon dihitung pas kebutuhan, jadi proyeksi hampir selalu di bawah minimum.
 // "Cukup untuk" = stok sekarang ÷ kebutuhan material per lot besar (kgPerLot, mix plan shift aktif/terakhir).
@@ -50,13 +50,20 @@ export function stockRows(shifts, settings) {
     // dengan laju yang sama (sama dengan tengahShift di Buat Bon). Belum dicatat: sisa = kebutuhan rencana.
     const tengah = open?.pemakaianTengah?.[material];
     const dicatat = typeof tengah === 'number' && tengah >= 0;
-    const stok = line ? Math.max(0, line.sisaStok + effBonFinal(line) - (dicatat ? tengah : 0)) : sisaClosed(material);
-    const akhir = line ? stok - (dicatat ? tengah : line.totalTepat) : stok;
+    // Catatan CASPER terukur per tapping, jadi mengalahkan input setengah shift. Sisa kebutuhan = rencana − yang sudah terpakai.
+    const kgLot = lotKg(open, material);
+    const pakai = kgLot ?? (dicatat ? tengah : 0);
+    const tersedia = line ? line.sisaStok + effBonFinal(line) : sisaClosed(material);
+    const stok = line ? Math.max(0, tersedia - pakai) : tersedia;
+    const kebutuhan = kgLot !== null ? Math.max(0, line?.totalTepat - kgLot) : dicatat ? tengah : line?.totalTepat;
+    const akhir = line ? stok - kebutuhan : stok;
     const min = settings.stokMinimum?.[material] ?? 0;
     const perLot = kgPerLot(material, settings, mix);
     const status = min <= 0 ? 'unset' : stok < min ? 'crit' : stok < 1.5 * min ? 'warn' : 'ok';
     return {
-      material, stok, akhir, min, status,
+      material, stok, akhir, min, status, tersedia,
+      terpakai: line ? kgLot : null, // kg menurut catatan CASPER shift Open
+      over: Boolean(line) && kgLot !== null && kgLot > tersedia,
       cap: settings.kapasitasTabung?.[material] || 3 * min || 0,
       perLot,
       coverBasis: planned ? 'mix plan' : 'rata-rata produk',
@@ -65,7 +72,7 @@ export function stockRows(shifts, settings) {
     };
   });
 
-  const shared = Math.max(1, ...rows.map(r => r.stok));
+  const shared = Math.max(1, ...rows.map(r => r.tersedia)); // skala sebelum pemakaian, supaya batang terlihat turun
   for (const r of rows) r.cap = Math.max(r.cap || shared, r.stok);
   return rows.sort((a, b) =>
     SEVERITY[a.status] - SEVERITY[b.status]
@@ -148,7 +155,7 @@ export function buildDashboard(shifts, settings, period, today) {
   const lot = cur.reduce((a, s) => a + sumLot(s), 0);
   const productMix = PRODUCTS.map(p => ({ p, value: cur.reduce((a, s) => a + (s.lotBesarMap?.[p] ?? 0), 0) }));
 
-  const gentani = gentaniUsage(closed, settings);
+  const gentani = gentaniUsage(cur, settings);
   const gActive = gentani.filter(r => r.status !== 'off').sort((a, b) => b.pct - a.pct);
   const gCount = st => gActive.filter(r => r.status === st).length;
 
@@ -164,6 +171,7 @@ export function buildDashboard(shifts, settings, period, today) {
 
   const stock = stockRows(shifts, settings);
   const attention = [
+    ...stock.filter(r => r.over).map(r => ({ level: 'crit', text: `${r.material} over-use` })),
     ...stock.filter(r => r.status === 'crit').map(r => ({ level: 'crit', text: `${r.material} di bawah minimum` })),
     ...gActive.filter(r => r.status === 'over').map(r => ({ level: 'crit', text: `Gentani ${r.material} ${Math.round(r.pct)}%` })),
     ...gActive.filter(r => r.status === 'warn').map(r => ({ level: 'warn', text: `Gentani ${r.material} ${Math.round(r.pct)}%` })),

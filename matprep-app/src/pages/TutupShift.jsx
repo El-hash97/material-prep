@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CheckCircle, ArrowLeft, AlertTriangle, Package, ClipboardCheck } from 'lucide-react';
 import useStore from '../store/useStore';
 import { db } from '../store/db';
-import { effBonFinal, fmtNum, formatDate } from '../lib/calc';
+import { effBonFinal, fmtNum, formatDate, lotKg } from '../lib/calc';
+import CatatanLot from '../components/CatatanLot';
 
 function prepareBon(id) {
   if (!id) return { bon: null, pemakaian: {} };
@@ -31,14 +32,23 @@ export default function TutupShift() {
 
   function handleKonfirmasi() {
     if (!bon) return;
-    const doClose = () => {
+    const doClose = async () => {
+      // ambil catatan CASPER terbaru dulu: yang masuk sesudah halaman dibuka ikut dihitung.
+      // ponytail: catatan yang masuk di sela beberapa detik sebelum status Closed tersimpan tidak ikut ke sisa akhir;
+      // hitung penutupan di server bila ini pernah terjadi
+      try { await db.refresh(); } catch (e) {
+        console.error(e);
+        alert('Catatan pemakaian terbaru belum bisa diambil, jadi shift belum ditutup. Periksa koneksi lalu coba lagi.');
+        return;
+      }
       const fresh = db.getShiftById(currentBonId);
       const updLines = fresh.bonLines.map(l => {
         const eff = effBonFinal(l);
         // pemakaian aktual kosong tetap null (tidak dihitung ke gentani); sisa akhir pakai angka teoritis
         const totalTersedia = (l.sisaStok ?? 0) + eff;
-        const dipakai = l.pemakaianAktual ?? l.totalTepat;
-        return { ...l, sisaAkhir: Math.max(0, totalTersedia - dipakai) };
+        const pemakaianAktual = lotKg(fresh, l.material) ?? l.pemakaianAktual;
+        const dipakai = pemakaianAktual ?? l.totalTepat;
+        return { ...l, pemakaianAktual, sisaAkhir: Math.max(0, totalTersedia - dipakai) };
       });
       db.updateShift(currentBonId, {
         status: 'Closed', bonLines: updLines, closedAt: new Date().toISOString(),
@@ -77,13 +87,18 @@ export default function TutupShift() {
   }
 
   const isClosed = bon.status === 'Closed';
+  // shift Closed memakai angka yang dibekukan saat ditutup
+  const dariCasper = l => (isClosed ? null : lotKg(bon, l.material));
+  const aktual = l => dariCasper(l) ?? l.pemakaianAktual;
   let totFinal = 0, totTersedia = 0, totAktual = 0, totSisa = 0, hasAktual = false;
   bon.bonLines.forEach(l => {
     const eff = effBonFinal(l);
     totFinal += eff;
     totTersedia += (l.sisaStok ?? 0) + eff;
-    if (l.pemakaianAktual !== null) { totAktual += l.pemakaianAktual; hasAktual = true; }
-    if (l.sisaAkhir !== null) totSisa += l.sisaAkhir;
+    const akt = aktual(l);
+    if (akt !== null) { totAktual += akt; hasAktual = true; }
+    const sisa = l.sisaAkhir ?? (akt !== null ? Math.max(0, (l.sisaStok ?? 0) + eff - akt) : null);
+    if (sisa !== null) totSisa += sisa;
   });
 
   return (
@@ -113,7 +128,7 @@ export default function TutupShift() {
               <div className="alert alert-info !mb-0">
                 <ClipboardCheck size={16} className="mt-0.5 shrink-0" />
                 <span>
-                  Isi pemakaian aktual per material. Yang dikosongkan tidak dihitung ke gentani,
+                  Material dengan catatan CASPER terisi otomatis. Isi pemakaian aktual untuk sisanya. Yang dikosongkan tidak dihitung ke gentani,
                   dan sisa stok diteruskan memakai angka teoritis (total tepat).
                 </span>
               </div>
@@ -168,7 +183,7 @@ export default function TutupShift() {
                 <tbody>
                   {bon.bonLines.map((l, idx) => {
                     const eff = effBonFinal(l);
-                    const aktVal = l.pemakaianAktual;
+                    const aktVal = aktual(l);
                     const totalTersedia = (l.sisaStok ?? 0) + eff;
                     const isOver = aktVal !== null && aktVal > totalTersedia;
                     const sisa = aktVal !== null ? Math.max(0, totalTersedia - aktVal) : null;
@@ -190,6 +205,11 @@ export default function TutupShift() {
                         <td className="px-3 py-2.5 text-right">
                           {isClosed ? (
                             <span className="tabular-nums text-steel">{fmtNum(aktVal)}</span>
+                          ) : dariCasper(l) !== null ? (
+                            <>
+                              <span className="font-semibold tabular-nums text-paper">{fmtNum(aktVal)}</span>
+                              <div className="mt-0.5 text-[10px] text-steel-faint">dari CASPER</div>
+                            </>
                           ) : (
                             <input
                               type="number" min="0" step="0.1"
@@ -257,6 +277,8 @@ export default function TutupShift() {
             </div>
           </div>
         </section>
+
+        <CatatanLot key={bon.status} shiftId={bon.id} />
       </div>
     </div>
   );

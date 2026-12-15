@@ -9,6 +9,7 @@ const deepCopy = o => JSON.parse(JSON.stringify(o));
 
 let settings = null;   // null = belum pernah disimpan, pakai default
 let shifts = [];       // terbaru di depan
+let lot = [];          // ringkasan catatan pemakaian CASPER: { shiftId (null = menunggu), produk, material, kg, lot }
 
 async function call(method, path, body) {
   const res = await fetch(`/api/${path}`, {
@@ -16,7 +17,7 @@ async function call(method, path, body) {
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`API ${method} /${path} gagal (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(`API ${method} /${path} gagal (${res.status})`), { status: res.status });
   return res.json();
 }
 
@@ -25,7 +26,12 @@ let warned = false;
 function persist(method, path, body) {
   queue = queue.then(() => call(method, path, body)).catch(e => {
     console.error(e);
-    if (!warned) { warned = true; alert('Gagal menyimpan ke database. Periksa koneksi lalu muat ulang halaman.'); }
+    if (!warned) {
+      warned = true;
+      alert(e.status === 401
+        ? 'Sesi MatPrep berakhir, perubahan terakhir belum tersimpan. Muat ulang halaman lalu masuk lagi.'
+        : 'Gagal menyimpan ke database. Periksa koneksi lalu muat ulang halaman.');
+    }
   });
 }
 
@@ -33,11 +39,25 @@ function readOld(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
 }
 
+// Salinan shift; catatan CASPER menempel di .lot (hanya untuk dibaca, tidak pernah disimpan ke shift).
+function baca(s) {
+  const l = lot.filter(r => r.shiftId === s.id);
+  return l.length ? { ...deepCopy(s), lot: deepCopy(l) } : deepCopy(s);
+}
+
+async function muat() {
+  const remote = await call('GET', 'data');
+  settings = remote.settings;
+  shifts = remote.shifts;
+  lot = remote.lot ?? [];
+}
+
 export const db = {
+  // cara: 'casper' { token } | 'pin' { pin }
+  masuk: (cara, body) => call('POST', `sesi/${cara}`, body),
+
   async init() {
-    const remote = await call('GET', 'data');
-    settings = remote.settings;
-    shifts = remote.shifts;
+    await muat();
     // Impor sekali: database kosong tapi localStorage lama berisi data.
     if (settings === null && shifts.length === 0) {
       const oldSettings = readOld(OLD_SETTINGS_KEY, null);
@@ -52,9 +72,15 @@ export const db = {
   getSettings() { return deepCopy(settings ?? DEFAULT_SETTINGS); },
   saveSettings(s) { settings = deepCopy(s); persist('PUT', 'settings', settings); },
 
-  getShifts() { return deepCopy(shifts); },
+  // Ambil ulang dari server (catatan CASPER baru); penulisan yang masih antre diselesaikan dulu.
+  async refresh() { await queue; await muat(); },
+  getLotMenunggu() { return deepCopy(lot.filter(r => r.shiftId === null)); },
+  getCatatanLot: id => call('GET', `catatan-lot/${encodeURIComponent(id)}`),
+
+  getShifts() { return shifts.map(baca); },
   addShift(shift) {
     shifts.unshift(deepCopy(shift));
+    if (shift.status === 'Open') for (const r of lot) r.shiftId ??= shift.id; // sama dengan server: catatan menunggu ikut shift baru
     persist('POST', 'shifts', shift);
   },
   updateShift(id, updates) {
@@ -63,11 +89,12 @@ export const db = {
     Object.assign(shifts[i], deepCopy(updates));
     persist('PATCH', `shifts/${encodeURIComponent(id)}`, updates);
   },
-  getShiftById(id) { const s = shifts.find(x => x.id === id); return s ? deepCopy(s) : null; },
+  getShiftById(id) { const s = shifts.find(x => x.id === id); return s ? baca(s) : null; },
   deleteShift(id) {
     shifts = shifts.filter(s => s.id !== id);
+    for (const r of lot) if (r.shiftId === id) r.shiftId = null;
     persist('DELETE', `shifts/${encodeURIComponent(id)}`);
   },
-  getLastClosed() { const s = shifts.find(x => x.status === 'Closed'); return s ? deepCopy(s) : null; },
+  getLastClosed() { const s = shifts.find(x => x.status === 'Closed'); return s ? baca(s) : null; },
   hasOpenShift() { return shifts.some(s => s.status === 'Open'); },
 };
