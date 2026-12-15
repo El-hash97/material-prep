@@ -1,22 +1,44 @@
 import { neon } from '@neondatabase/serverless';
+import { bacaSesi, kunciIngestSah, masuk } from '../lib/sesi.mjs';
+import { tanganiPemakaian, ringkasanLot, daftarCatatan } from '../lib/pemakaian.mjs';
 
 // Satu-satunya tempat yang bicara ke Neon. DATABASE_URL hanya ada di env Netlify / Vercel.
 // Dipakai Netlify (default export di bawah) dan Vercel (api/index.js memanggil handle()).
 const sql = neon(process.env.DATABASE_URL);
 
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 // path: bagian setelah /api/, mis. 'data' atau 'shifts/<id>'
 export async function handle(req, path) {
-  const [res, id] = path.split('/').filter(Boolean);
+  const [res, rawId] = path.split('/').filter(Boolean);
+  let id;
+  try { id = rawId && decodeURIComponent(rawId); } catch { return json({ error: 'not found' }, 404); }
   const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await req.json().catch(() => null) : null;
 
   try {
+    // Kiriman mesin (CASPER): Bearer key, bukan sesi.
+    if (res === 'pemakaian') {
+      if (!kunciIngestSah(req)) return json({ error: 'tidak_berwenang' }, 401);
+      if (!(req.method === 'POST' && !id) && !(['PUT', 'DELETE'].includes(req.method) && id)) return json({ error: 'not found' }, 404);
+      const r = await tanganiPemakaian(sql, req.method, id, body);
+      return json(r.body, r.status);
+    }
+
+    if (req.method === 'POST' && res === 'sesi') {
+      const cookie = await masuk(id, body);
+      return cookie ? json({ ok: true }, 200, { 'Set-Cookie': cookie }) : json({ error: 'tidak_berwenang' }, 401);
+    }
+
+    // Semua endpoint layar di bawah ini butuh sesi.
+    if (!bacaSesi(req)) return json({ error: 'perlu_masuk' }, 401);
+
+    if (req.method === 'GET' && res === 'catatan-lot' && id) return json(await daftarCatatan(sql, id));
+
     if (req.method === 'GET' && res === 'data') {
       const [s] = await sql`select data from settings where id = 1`;
       const shifts = await sql`select data from shifts order by seq desc`;
-      return json({ settings: s?.data ?? null, shifts: shifts.map(r => r.data) });
+      return json({ settings: s?.data ?? null, shifts: shifts.map(r => r.data), lot: await ringkasanLot(sql) });
     }
 
     if (req.method === 'PUT' && res === 'settings' && body) {
@@ -28,6 +50,8 @@ export async function handle(req, path) {
     if (req.method === 'POST' && res === 'shifts' && body?.id) {
       await sql`insert into shifts (id, status, data) values (${body.id}, ${body.status ?? null}, ${JSON.stringify(body)}::jsonb)
                 on conflict (id) do nothing`;
+      // catatan yang datang saat tidak ada shift Open ikut ke shift baru ini
+      if (body.status === 'Open') await sql`update pemakaian_lot set shift_id = ${body.id} where shift_id is null`;
       return json({ ok: true });
     }
 
@@ -38,7 +62,11 @@ export async function handle(req, path) {
     }
 
     if (req.method === 'DELETE' && res === 'shifts' && id) {
-      await sql`delete from shifts where id = ${id}`;
+      // catatan lot tidak ikut terhapus: kembali menunggu shift berikutnya
+      await sql.transaction([
+        sql`update pemakaian_lot set shift_id = null where shift_id = ${id}`,
+        sql`delete from shifts where id = ${id}`,
+      ]);
       return json({ ok: true });
     }
 

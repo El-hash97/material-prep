@@ -3,13 +3,21 @@ import react from '@vitejs/plugin-react'
 
 // Dev saja: /api/* dilayani handler yang sama dengan Netlify/Vercel (netlify/functions/api.mjs),
 // memakai DATABASE_URL dari .env lokal. Tanpa .env: /api tidak ada, sama seperti sebelumnya.
+// LOCAL_DB=1 (.env.local): database uji di folder db-lokal.local, bukan Neon (tools/db-lokal.mjs).
 function devApi(env) {
   return {
     name: 'dev-api',
     apply: 'serve',
-    configureServer(server) {
+    async configureServer(server) {
+      if (env.LOCAL_DB === '1') {
+        const { pasangDbLokal } = await import('./tools/db-lokal.mjs')
+        await pasangDbLokal()
+        env.DATABASE_URL = 'postgresql://lokal:lokal@db.localtest.me/lokal'
+      }
       if (!env.DATABASE_URL) return
-      process.env.DATABASE_URL = env.DATABASE_URL
+      for (const k of ['DATABASE_URL', 'INGEST_API_KEY', 'CASPER_SSO_SECRET', 'SESSION_SECRET', 'MATPREP_PIN']) {
+        if (env[k]) process.env[k] = env[k]
+      }
       server.middlewares.use('/api', async (req, res) => {
         try {
           const { handle } = await server.ssrLoadModule('/netlify/functions/api.mjs')
@@ -17,11 +25,11 @@ function devApi(env) {
           for await (const c of req) chunks.push(c)
           const r = await handle(new Request(`http://localhost/api${req.url}`, {
             method: req.method,
-            headers: { 'Content-Type': req.headers['content-type'] ?? 'application/json' },
+            headers: Object.fromEntries(['content-type', 'authorization', 'cookie'].filter(h => req.headers[h]).map(h => [h, req.headers[h]])),
             body: chunks.length ? Buffer.concat(chunks) : undefined,
           }), req.url.split('?')[0].slice(1))
           res.statusCode = r.status
-          res.setHeader('Content-Type', r.headers.get('Content-Type') ?? 'application/json')
+          r.headers.forEach((v, k) => res.setHeader(k, v))
           res.end(await r.text())
         } catch (e) {
           res.statusCode = 500
