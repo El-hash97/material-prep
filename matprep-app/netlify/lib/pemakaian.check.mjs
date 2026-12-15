@@ -1,5 +1,6 @@
 // Jalankan: node netlify/lib/pemakaian.check.mjs  (Postgres dalam memori, tidak menyentuh Neon)
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pasangDbLokal } from '../../tools/db-lokal.mjs';
 import { tandaTangan } from './sesi.mjs';
 
@@ -93,6 +94,29 @@ assert.deepEqual(daftar.map(c => [c.externalId, c.casper.tappingNo, c.bahan]), [
 await panggil('DELETE', 'shifts/A');
 assert.deepEqual(await kg(), { 'null/Carbon': 40, 'null/LMC': 3.4 });
 assert.equal((await panggil('GET', 'catatan-lot/menunggu')).body.length, 2);
+
+// --- stok opname: hanya saat tidak ada shift Open; catatan menunggu dianggap sudah termasuk ---
+const opname = { id: 'O', jenis: 'opname', status: 'Closed', bonLines: [{ material: 'LMC', sisaAkhir: 80 }] };
+assert.equal((await panggil('POST', 'shifts', opname)).status, 409, 'shift B masih Open');
+await panggil('PATCH', 'shifts/B', { status: 'Closed' });
+assert.equal((await panggil('POST', 'shifts', opname)).status, 200);
+assert.deepEqual(await kg(), { 'O/Carbon': 40, 'O/LMC': 3.4 });
+await panggil('POST', 'shifts', { id: 'C', status: 'Open', bonLines: [] });
+assert.deepEqual(await kg(), { 'O/Carbon': 40, 'O/LMC': 3.4 }, 'tidak ikut memotong bon berikutnya');
+
+// --- reset: wajib PIN, pengaturan tetap, cadangan bisa dipulihkan ---
+const semua = async () => (await panggil('GET', 'data')).body;
+const sebelum = await semua();
+for (const b of [undefined, {}, { pin: 'salah' }]) assert.equal((await panggil('POST', 'reset', b)).status, 403);
+assert.equal((await panggil('POST', 'reset', { pin: 'pin-uji' }, { cookie: '' })).status, 401, 'tanpa sesi');
+assert.deepEqual(await semua(), sebelum, 'PIN salah tidak menghapus apa pun');
+assert.equal((await panggil('POST', 'reset', { pin: 'pin-uji' })).status, 200);
+assert.deepEqual(await semua(), { settings: sebelum.settings, shifts: [], lot: [] });
+assert.equal((await panggil('POST', 'reset', { pin: 'pin-uji' })).status, 200); // sudah kosong: cadangan lama tetap yang terakhir
+const pulih = readFileSync(new URL('../../db/pulihkan_reset.sql', import.meta.url), 'utf8');
+await pg.exec(pulih);
+await pg.exec(pulih);
+assert.deepEqual(await semua(), sebelum, 'cadangan mengembalikan semuanya');
 
 await pg.close();
 console.log('pemakaian check OK');

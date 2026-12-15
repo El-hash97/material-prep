@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '../constants/defaults';
+import { genId, todayStr } from '../lib/calc';
 
 // Data disimpan di Neon lewat /api (Netlify Function). Cache memori diisi sekali oleh db.init(),
 // sehingga pembacaan tetap sinkron; penulisan memperbarui cache lalu dikirim ke server berurutan.
@@ -82,6 +83,26 @@ export const db = {
     shifts.unshift(deepCopy(shift));
     if (shift.status === 'Open') for (const r of lot) r.shiftId ??= shift.id; // sama dengan server: catatan menunggu ikut shift baru
     persist('POST', 'shifts', shift);
+  },
+  // Stok hasil hitung fisik ({ material: kg }): catatan Closed tanpa bon, jadi sisa untuk bon berikutnya dan stok Dashboard.
+  async simpanOpname(kg) {
+    const now = new Date().toISOString();
+    await queue;
+    await call('POST', 'shifts', {
+      id: genId(), jenis: 'opname', tanggal: todayStr(), shift: '', status: 'Closed', lotKecilMap: {}, lotBesarMap: {},
+      bonLines: Object.entries(kg).map(([material, sisaAkhir]) => ({
+        material, totalTepat: 0, sisaStok: 0, bonFinal: 0, bonFinalOverride: null, pemakaianAktual: null, sisaAkhir,
+      })),
+      createdAt: now, closedAt: now,
+    });
+    await muat();
+  },
+  // Hapus semua bon dan catatan CASPER (server menyimpan cadangan); pengaturan tetap.
+  async resetData(pin) {
+    await queue;
+    await call('POST', 'reset', { pin });
+    localStorage.removeItem(OLD_SHIFTS_KEY); // jangan sampai data lama diimpor lagi oleh init()
+    await muat();
   },
   updateShift(id, updates) {
     const i = shifts.findIndex(s => s.id === id);

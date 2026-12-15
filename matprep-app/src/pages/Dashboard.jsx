@@ -11,7 +11,7 @@ import {
 import useStore from '../store/useStore';
 import { db } from '../store/db';
 import { PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { formatDate, fmtNum, todayStr } from '../lib/calc';
+import { formatDate, fmtNum, todayStr, isOpname } from '../lib/calc';
 import { buildDashboard } from '../lib/dashboard';
 import { buildStory } from '../lib/story';
 import StoryLoop from '../components/StoryLoop';
@@ -429,7 +429,7 @@ export default function Dashboard() {
   const periodLabel = period === 1 ? 'kemarin' : `${period} hari sebelumnya`;
   const hasData = shifts.length > 0;
   const lastClosed = db.getLastClosed();
-  const story = buildStory(activeShift ?? shifts[0] ?? null, settings);
+  const story = buildStory(activeShift ?? shifts.find(s => !isOpname(s)) ?? null, settings);
 
   // 3D: stok dan skala yang sama dengan daftar stok (shift Open: sudah dikurangi pemakaian)
   const stockLines = d.stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
@@ -545,12 +545,12 @@ export default function Dashboard() {
               label="Stok material"
               meta={activeShift
                 ? `Shift ${activeShift.shift} ${formatDate(activeShift.tanggal)} · sisa + bon − pemakaian · urut dari paling kritis`
-                : lastClosed ? `Sisa akhir shift ${lastClosed.shift} ${formatDate(lastClosed.tanggal)} · urut dari paling kritis` : 'Belum ada data stok'}
+                : lastClosed ? `${isOpname(lastClosed) ? 'Stok opname' : `Sisa akhir shift ${lastClosed.shift}`} ${formatDate(lastClosed.tanggal)} · urut dari paling kritis` : 'Belum ada data stok'}
             />
             <div className="tile-body">
               {!hasData ? (
                 <Empty action={<button className="btn btn-outline btn-sm" onClick={() => navigate('planning')}><Plus size={13} />Buat Bon</button>}>
-                  Stok per material muncul setelah bon pertama dibuat.
+                  Stok per material muncul setelah Stok Saat Ini diisi atau bon pertama dibuat.
                 </Empty>
               ) : (
                 <>

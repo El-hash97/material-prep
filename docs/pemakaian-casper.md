@@ -32,6 +32,20 @@ Header: `Authorization: Bearer <INGEST_API_KEY>`.
 - Tutup Shift mengisi pemakaian dari CASPER; operator tetap bisa mengubahnya.
 - Menghapus shift tidak menghapus catatan CASPER; catatannya kembali menunggu.
 
+## Stok Saat Ini dan Reset Data
+
+**Stok Saat Ini** (Buat Bon, hanya saat tidak ada shift *Open*) menyimpan hasil hitung fisik sebagai catatan *Closed* dengan
+`jenis: "opname"` di tabel `shifts`. Bon berikutnya dikurangi stok itu. Catatan ini tampil di Riwayat, tetapi tidak dihitung sebagai bon.
+Pemakaian CASPER yang sedang menunggu ikut ke catatan ini karena dianggap sudah termasuk dalam hasil hitung; pemakaian itu tidak masuk
+KPI Pemakaian dan Gentani di Dashboard.
+
+**Reset Data** (Pengaturan, wajib PIN) mengosongkan `shifts` dan `pemakaian_lot` untuk semua pengguna. `settings` tidak berubah.
+Isinya disimpan dulu di tabel `cadangan_reset`, yang dibuat otomatis saat reset pertama. Untuk mengembalikan reset terakhir, jalankan
+`matprep-app/db/pulihkan_reset.sql` di Neon sebelum membuat bon baru. Tidak ada tombol pemulihan di layar.
+
+Reset tidak menyentuh CASPER. Tapping lama tidak dikirim ulang, tetapi tapping yang diubah di CASPER sesudah reset tercatat lagi dengan
+jumlah penuh.
+
 ## Pintu masuk
 
 Semua data butuh sesi (cookie `HttpOnly`). Ada dua cara masuk: token dari CASPER (`/#casper_token=<JWT>`, HS256, `iss=casper`,
@@ -66,8 +80,10 @@ Merge ke `main` langsung men-deploy Netlify, jadi urutannya penting:
 2. *Revert* PR di GitHub; Netlify men-deploy versi lama.
 3. Opsional: hapus tabel `pemakaian_lot` (perintahnya di baris terakhir berkas migrasi).
 
-Tabel `settings` dan `shifts` tidak diubah migrasi. Dua hal yang perlu diketahui:
+Tabel `settings` dan `shifts` tidak diubah migrasi. Yang perlu diketahui:
 
+- Catatan stok opname tetap ada di `shifts`; versi lama menampilkannya sebagai shift tanpa nama. Hapus lewat Riwayat sebelum *revert*
+  bila mengganggu.
 - Shift yang ditutup selama fitur aktif tetap menyimpan angka pemakaian dari CASPER.
 - Setelah *revert*, MatPrep kembali terbuka tanpa PIN, seperti sebelum fitur ini.
 

@@ -1,5 +1,5 @@
 import { PRODUCTS, DEFAULT_SETTINGS } from '../constants/defaults';
-import { getAllMaterials, effBonFinal, gentaniUsage, karungOf, lotKg } from './calc';
+import { getAllMaterials, effBonFinal, gentaniUsage, karungOf, lotKg, isOpname } from './calc';
 
 // Tanggal disimpan sebagai 'YYYY-MM-DD'; aritmetika hari memakai UTC agar tidak bergeser zona waktu.
 export function addDays(dateStr, n) {
@@ -43,7 +43,7 @@ export function stockRows(shifts, settings) {
   const sisaClosed = m => (lastClosed?.bonLines ?? [])
     .filter(l => l.material === m).reduce((a, l) => a + (l.sisaAkhir ?? 0), 0);
 
-  const mix = (open ?? shifts[0])?.lotBesarMap ?? {};
+  const mix = (open ?? shifts.find(s => !isOpname(s)))?.lotBesarMap ?? {};
   const planned = PRODUCTS.some(p => (mix[p] ?? 0) > 0);
 
   const rows = mats.map(material => {
@@ -143,7 +143,8 @@ export function materialUsageDaily(shifts, material, today, days = 14) {
   });
 }
 
-export function buildDashboard(shifts, settings, period, today) {
+export function buildDashboard(semua, settings, period, today) {
+  const shifts = semua.filter(s => !isOpname(s)); // stok opname hanya memengaruhi stok
   const from = addDays(today, -(period - 1));
   const prevTo = addDays(from, -1);
   const prevFrom = addDays(prevTo, -(period - 1));
@@ -170,7 +171,7 @@ export function buildDashboard(shifts, settings, period, today) {
     return { date, red, white, total: red + white };
   });
 
-  const stock = stockRows(shifts, settings);
+  const stock = stockRows(semua, settings);
   const attention = [
     ...stock.filter(r => r.over).map(r => ({ level: 'crit', text: `${r.material} over-use` })),
     ...stock.filter(r => r.status === 'crit').map(r => ({ level: 'crit', text: `${r.material} di bawah minimum` })),

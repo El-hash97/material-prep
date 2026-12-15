@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot, materialUsageDaily } = await vite.ssrLoadModule('/src/lib/dashboard.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
-const { karungOf, karungKeMinimum, tengahShift, gentaniUsage } = await vite.ssrLoadModule('/src/lib/calc.js');
+const { karungOf, karungKeMinimum, tengahShift, gentaniUsage, buildBonLines } = await vite.ssrLoadModule('/src/lib/calc.js');
 
 // Pemakaian setengah shift: tersedia = sisa 20 + bon 100 = 120, rencana 100
 const tl = { sisaStok: 20, bonFinal: 100, bonFinalOverride: null, totalTepat: 100 };
@@ -156,6 +156,15 @@ assert.deepEqual([habis.terpakai, habis.stok, habis.over], [260, 0, true]);
 const gl = gentaniUsage([denganLot(lotLmc)], settings).find(g => g.material === 'LMC');
 assert.deepEqual([gl.pemakaian, gl.batas, gl.status], [60, 50, 'over']);
 assert.equal(gentaniUsage([denganLot(undefined)], settings).find(g => g.material === 'LMC').pct, null);
+
+// Stok opname: mengisi stok dan sisa bon berikutnya, tetapi tidak dihitung sebagai bon
+const opname = { id: 'op', jenis: 'opname', tanggal: today, shift: '', status: 'Closed', lotKecilMap: {}, lotBesarMap: {},
+  bonLines: [{ material: 'LMC', totalTepat: 0, sisaStok: 0, bonFinal: 0, bonFinalOverride: null, pemakaianAktual: null, sisaAkhir: 80 }] };
+const dop = buildDashboard([opname], settings, 7, today);
+assert.equal(dop.stock.find(r => r.material === 'LMC').stok, 80);
+assert.deepEqual([dop.kpis.bon.value, dop.recent.length, dop.plan, dop.bonToday.bons.length], [0, 0, null, 0]);
+const pakaiOpname = buildBonLines({ '2TR': 3 }, { ...DEFAULT_SETTINGS, materials: { ...DEFAULT_SETTINGS.materials, '2TR': { LMC: 100 } } }, opname).bonLines[0];
+assert.deepEqual([pakaiOpname.sisaStok, pakaiOpname.bonFinal], [80, 25]); // butuh 100, sisa 80 → 1 karung
 
 // Animasi alur shift
 const { buildStory, beatAt, BEATS, LOOP, PALLET_MAX } = await vite.ssrLoadModule('/src/lib/story.js');

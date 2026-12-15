@@ -2,12 +2,13 @@ import { RefreshCw, Save, Printer, Package, Plus, Minus, RotateCcw, AlertTriangl
 import useStore from '../store/useStore';
 import { db } from '../store/db';
 import { PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { buildBonLines, calcLotBesar, effBonFinal, fmtNum, formatDate, genId, todayStr, karungOf, karungKeMinimum } from '../lib/calc';
+import { buildBonLines, calcLotBesar, effBonFinal, fmtNum, formatDate, genId, todayStr, karungOf, karungKeMinimum, isOpname } from '../lib/calc';
 import { stockRows } from '../lib/dashboard';
 import { printBon } from '../lib/print';
 import MaterialIcon from '../components/MaterialIcon';
 import { lazy, Suspense, useState } from 'react';
 import PemakaianTengah from '../components/PemakaianTengah';
+import StokSaatIni from '../components/StokSaatIni';
 import { Skel } from '../components/LoadState';
 const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
@@ -132,14 +133,17 @@ export default function Planning() {
                 onClick={() => { setCurrentBonId(openShift.id); navigate('tutup-shift'); }}
               >
                 Tutup sekarang
-              </button>
+              </button>{' '}
+              Stok Saat Ini bisa diisi setelah shift ditutup.
             </span>
           </div>
         </div>
       )}
 
       <div className="bento">
-        {openShift && <PemakaianTengah key={openShift.id} shift={openShift} />}
+        {openShift
+          ? <PemakaianTengah key={openShift.id} shift={openShift} />
+          : <StokSaatIni key={lastClosed?.id} settings={settings} terakhir={lastClosed} sisa={prevSisaMap} onSimpan={() => setCalculatedBon([], {})} />}
 
         <section className="tile tone-lichen md:col-span-4">
           <div className="tile-head">
@@ -248,13 +252,13 @@ export default function Planning() {
           </div>
         </section>
 
-        {hasPrevSisa && (
+        {openShift && hasPrevSisa && (
           <section className="tile tone-patina md:col-span-12">
             <div className="tile-head">
               <div>
                 <div className="tile-label">Sisa Stok Sebelumnya</div>
                 <div className="mt-1.5 text-[11px] text-steel-faint">
-                  {formatDate(lastClosed.tanggal)} — Shift {lastClosed.shift}
+                  {formatDate(lastClosed.tanggal)} — {isOpname(lastClosed) ? 'Stok Opname' : `Shift ${lastClosed.shift}`}
                 </div>
               </div>
               <Package size={15} className="text-success" />

@@ -16,6 +16,9 @@ export function calcLotBesar(lotKecil, ratio) {
   return Math.ceil(lotKecil / ratio);
 }
 
+// Catatan stok hasil hitung fisik (db.simpanOpname): ikut menentukan stok, bukan bon.
+export const isOpname = s => s?.jenis === 'opname';
+
 export function effBonFinal(line) {
   return line.bonFinalOverride !== null ? line.bonFinalOverride : line.bonFinal;
 }

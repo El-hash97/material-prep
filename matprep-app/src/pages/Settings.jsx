@@ -6,11 +6,13 @@ import { getAllMaterials, calcGentani, fmtGentani } from '../lib/calc';
 import useStore from '../store/useStore';
 
 export default function Settings() {
-  const { showModal } = useStore();
+  const { showModal, resetPlanForm } = useStore();
   const [settings, setSettings] = useState(() => db.getSettings());
   const [notif, setNotif] = useState('');
   const [draft, setDraft] = useState({ nama: '', produks: ['2TR'], ukuran: 25 });
   const [formErr, setFormErr] = useState('');
+  const [pin, setPin] = useState('');
+  const [hapus, setHapus] = useState(''); // '' | 'sibuk' | 'selesai' | pesan galat
 
   const allMats = getAllMaterials(settings);
   const materialAssignments = PRODUCTS.reduce((a, p) => a + Object.keys(settings.materials[p] ?? {}).length, 0);
@@ -35,6 +37,26 @@ export default function Settings() {
       setFormErr('');
       setNotif('info');
       setTimeout(() => setNotif(''), 3000);
+    });
+  }
+
+  function resetData(e) {
+    e.preventDefault();
+    setHapus('');
+    const bon = db.getShifts().length;
+    showModal('Reset Data', `${bon} catatan di Riwayat dan semua pemakaian dari CASPER akan dikosongkan untuk semua pengguna. Stok kembali ke 0. Pengaturan tidak berubah. Lanjutkan?`, async () => {
+      setHapus('sibuk');
+      try {
+        await db.resetData(pin);
+        resetPlanForm();
+        setHapus('selesai');
+      } catch (err) {
+        console.error(err);
+        setHapus(err.status === 403 ? 'PIN salah. Tidak ada data yang dihapus.'
+          : err.status === 401 ? 'Sesi MatPrep berakhir. Muat ulang halaman lalu masuk lagi.'
+            : 'Reset belum bisa dipastikan. Periksa koneksi, lalu muat ulang halaman untuk melihat datanya.');
+      }
+      setPin('');
     });
   }
 
@@ -451,6 +473,38 @@ export default function Settings() {
             </p>
           </div>
         </section>
+
+        <form className="tile tone-signal md:col-span-12" onSubmit={resetData} aria-labelledby="reset-title">
+          <div className="tile-head">
+            <div>
+              <div id="reset-title" className="tile-label">Reset Data</div>
+              <div className="mt-1.5 text-[11px] text-steel-faint">Mengosongkan bon, riwayat, stok, dan pemakaian dari CASPER untuk semua pengguna. Pengaturan tetap.</div>
+            </div>
+          </div>
+          <div className="tile-body">
+            {hapus && hapus !== 'sibuk' && (
+              <div className={`alert !mb-4 ${hapus === 'selesai' ? 'alert-success' : 'alert-danger'}`} role="status">
+                {hapus === 'selesai' ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                <span>{hapus === 'selesai' ? 'Data sudah kosong dan cadangannya tersimpan di database. Isi Stok Saat Ini di Buat Bon untuk memulai lagi.' : hapus}</span>
+              </div>
+            )}
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div className="w-full max-w-[220px]">
+                <label className="form-label" htmlFor="reset-pin">PIN MatPrep</label>
+                <input
+                  id="reset-pin" type="password" autoComplete="new-password" required className="form-control"
+                  value={pin} onChange={e => setPin(e.target.value)}
+                />
+              </div>
+              <button className="btn btn-outline text-danger" disabled={hapus === 'sibuk'}>
+                <Trash2 size={14} />{hapus === 'sibuk' ? 'Mengosongkan…' : 'Reset Data'}
+              </button>
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
+              Data tapping di CASPER tidak ikut terhapus. Tapping lama tidak dikirim ulang, kecuali diubah di CASPER.
+            </p>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { ClipboardList, Package, Printer, Trash2, FolderOpen, AlertTriangle, Fil
 import useStore from '../store/useStore';
 import { db } from '../store/db';
 import { PRODUCTS } from '../constants/defaults';
-import { effBonFinal, fmtNum, formatDate } from '../lib/calc';
+import { effBonFinal, fmtNum, formatDate, isOpname } from '../lib/calc';
 import { printBon } from '../lib/print';
 
 export default function Riwayat() {
@@ -22,16 +22,17 @@ export default function Riwayat() {
   if (filterShift) list = list.filter(s => s.shift === filterShift);
   if (filterStatus) list = list.filter(s => s.status === filterStatus);
 
+  const bons = list.filter(s => !isOpname(s));
   const openCount = list.filter(s => s.status === 'Open').length;
-  const closedCount = list.filter(s => s.status === 'Closed').length;
+  const closedCount = bons.filter(s => s.status === 'Closed').length;
   const totalBonKg = list.reduce((a, s) => a + s.bonLines.reduce((x, l) => x + effBonFinal(l), 0), 0);
 
   function hapus(id) {
     const bon = db.getShiftById(id);
     if (!bon) return;
     showModal(
-      'Hapus Bon',
-      `Hapus bon ${formatDate(bon.tanggal)} — Shift ${bon.shift}? Tindakan ini tidak bisa dibatalkan.`,
+      isOpname(bon) ? 'Hapus Stok Opname' : 'Hapus Bon',
+      `Hapus ${isOpname(bon) ? 'stok opname' : 'bon'} ${formatDate(bon.tanggal)}${isOpname(bon) ? '' : ` — Shift ${bon.shift}`}? Tindakan ini tidak bisa dibatalkan.`,
       () => { db.deleteShift(id); forceUpdate(n => n + 1); },
     );
   }
@@ -44,7 +45,7 @@ export default function Riwayat() {
           <p className="page-sub">Semua bon yang pernah dibuat, lengkap dengan pemakaian dan sisa akhir.</p>
         </div>
         <span className="chip text-steel-dim">
-          {list.length} dari {shifts.length} bon
+          {list.length} dari {shifts.length} catatan
         </span>
       </div>
 
@@ -97,7 +98,7 @@ export default function Riwayat() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-steel-faint">Total bon</div>
-                <div className="readout mt-1 text-3xl">{list.length}</div>
+                <div className="readout mt-1 text-3xl">{bons.length}</div>
               </div>
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-steel-faint">Total kg</div>
@@ -143,9 +144,11 @@ export default function Riwayat() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <strong className="font-display text-lg font-semibold text-paper">{formatDate(s.tanggal)}</strong>
-                        <span className={`badge badge-${s.shift === 'Red' ? 'red' : 'white'}`}>Shift {s.shift}</span>
+                        {isOpname(s)
+                          ? <span className="badge badge-white">Stok Opname</span>
+                          : <span className={`badge badge-${s.shift === 'Red' ? 'red' : 'white'}`}>Shift {s.shift}</span>}
                         {s.waktu && <span className="chip py-0.5 text-steel-dim">{s.waktu}</span>}
-                        <span className={`badge badge-${s.status === 'Open' ? 'open' : 'closed'}`}>{s.status}</span>
+                        {!isOpname(s) && <span className={`badge badge-${s.status === 'Open' ? 'open' : 'closed'}`}>{s.status}</span>}
                         {hasOver && (
                           <span className="badge badge-over">
                             <AlertTriangle size={10} />Over-Use
@@ -153,10 +156,11 @@ export default function Riwayat() {
                         )}
                       </div>
                       <div className="mt-1.5 text-[11px] text-steel-faint">
-                        {lotStr || 'Tidak ada lot tercatat'} · Total bon:{' '}
-                        <strong className="font-semibold text-paper">{fmtNum(totFinal)} kg</strong>
+                        {isOpname(s)
+                          ? 'Stok hasil hitung fisik, dipakai sebagai sisa untuk bon berikutnya'
+                          : <>{lotStr || 'Tidak ada lot tercatat'} · Total bon:{' '}<strong className="font-semibold text-paper">{fmtNum(totFinal)} kg</strong></>}
                       </div>
-                      {s.closedAt && (
+                      {s.closedAt && !isOpname(s) && (
                         <div className="mt-0.5 text-[10px] text-steel-faint">
                           Ditutup: {new Date(s.closedAt).toLocaleString('id-ID')}
                         </div>
@@ -179,20 +183,32 @@ export default function Riwayat() {
                           <Package size={12} />Tutup Shift
                         </button>
                       )}
-                      <button className="btn btn-outline btn-xs" onClick={() => printBon(db.getShiftById(s.id))}>
-                        <Printer size={12} />Cetak
-                      </button>
+                      {!isOpname(s) && (
+                        <button className="btn btn-outline btn-xs" onClick={() => printBon(db.getShiftById(s.id))}>
+                          <Printer size={12} />Cetak
+                        </button>
+                      )}
                       <button
                         className="btn btn-ghost btn-xs text-danger hover:bg-danger/10 hover:text-danger"
                         onClick={() => hapus(s.id)}
-                        aria-label={`Hapus bon ${formatDate(s.tanggal)} shift ${s.shift}`}
+                        aria-label={isOpname(s) ? `Hapus stok opname ${formatDate(s.tanggal)}` : `Hapus bon ${formatDate(s.tanggal)} shift ${s.shift}`}
                       >
                         <Trash2 size={12} />
                       </button>
                     </div>
                   </div>
 
-                  {isOpen && (
+                  {isOpen && isOpname(s) && (
+                    <dl className="mt-4 grid gap-x-6 border-t border-white/[0.06] pt-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                      {s.bonLines.map(l => (
+                        <div key={l.material} className="flex justify-between gap-3 py-1.5">
+                          <dt className="font-semibold text-paper">{l.material}</dt>
+                          <dd className="tabular-nums text-success">{fmtNum(l.sisaAkhir)} kg</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {isOpen && !isOpname(s) && (
                     <div className="-mx-4 mt-4 overflow-x-auto border-t border-white/[0.06] px-4 pt-3">
                       <p className="mb-2 text-[10px] text-steel-faint md:hidden">Geser tabel ke samping untuk melihat kolom lainnya.</p>
                       <table className="data-table min-w-[520px]">

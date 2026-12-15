@@ -48,10 +48,12 @@ export async function handle(req, path) {
     }
 
     if (req.method === 'POST' && res === 'shifts' && body?.id) {
+      const opname = body.jenis === 'opname';
+      if (opname && (await sql`select 1 from shifts where status = 'Open' limit 1`).length) return json({ error: 'shift_masih_open' }, 409);
       await sql`insert into shifts (id, status, data) values (${body.id}, ${body.status ?? null}, ${JSON.stringify(body)}::jsonb)
                 on conflict (id) do nothing`;
-      // catatan yang datang saat tidak ada shift Open ikut ke shift baru ini
-      if (body.status === 'Open') await sql`update pemakaian_lot set shift_id = ${body.id} where shift_id is null`;
+      // catatan yang datang saat tidak ada shift Open ikut ke shift baru ini; pada stok opname sudah termasuk dalam hasil hitung fisik
+      if (body.status === 'Open' || opname) await sql`update pemakaian_lot set shift_id = ${body.id} where shift_id is null`;
       return json({ ok: true });
     }
 
@@ -66,6 +68,21 @@ export async function handle(req, path) {
       await sql.transaction([
         sql`update pemakaian_lot set shift_id = null where shift_id = ${id}`,
         sql`delete from shifts where id = ${id}`,
+      ]);
+      return json({ ok: true });
+    }
+
+    // Kosongkan bon dan catatan CASPER (pengaturan tetap). Wajib PIN; isinya pindah ke cadangan_reset (db/pulihkan_reset.sql).
+    // Satu perintah hapus + simpan: kiriman CASPER yang datang bersamaan tidak bisa terhapus tanpa cadangan.
+    if (req.method === 'POST' && res === 'reset') {
+      if (!(await masuk('pin', body))) return json({ error: 'pin_salah' }, 403);
+      await sql.transaction([
+        sql`create table if not exists cadangan_reset (id bigserial primary key, dibuat_at timestamptz not null default now(), data jsonb not null)`,
+        sql`with s as (delete from shifts returning *), l as (delete from pemakaian_lot returning *)
+            insert into cadangan_reset (data) select jsonb_build_object(
+              'shifts', coalesce((select jsonb_agg(to_jsonb(s)) from s), '[]'),
+              'pemakaian_lot', coalesce((select jsonb_agg(to_jsonb(l)) from l), '[]'))
+            where exists (select 1 from s) or exists (select 1 from l)`,
       ]);
       return json({ ok: true });
     }
