@@ -148,9 +148,9 @@ function StockRow({ r, i }) {
         <div className="truncate text-[13px] font-semibold text-paper">{r.material}</div>
         <div className="truncate text-[11px] text-steel-faint">
           <span className="sm:hidden">{fmtNum(r.stok)} kg · </span>
+          {r.over && <span className="font-semibold text-danger">over-use {fmtNum(r.terpakai - r.tersedia)} kg · </span>}
+          {r.terpakai !== null && !r.over && `terpakai ${fmtNum(r.terpakai)} kg · `}
           {r.min > 0 ? `min ${fmtNum(r.min)} kg` : 'minimum belum diatur'}
-          {r.over && <span className="font-semibold text-danger"> · over-use {fmtNum(r.terpakai - r.tersedia)} kg</span>}
-          {r.terpakai !== null && !r.over && ` · terpakai ${fmtNum(r.terpakai)} kg`}
           {r.projected && (r.akhir < 0
             ? <span className="font-semibold text-danger"> · akhir shift kurang ±{fmtNum(Math.round(-r.akhir))} kg</span>
             : ` · akhir shift ≈ ${fmtNum(Math.round(r.akhir))} kg`)}
@@ -527,7 +527,7 @@ export default function Dashboard() {
             label="Gentani dalam batas"
             value={kpis.gentani.active ? kpis.gentani.ok : null}
             unit={kpis.gentani.active ? `/ ${kpis.gentani.active} material` : null}
-            foot={kpis.gentani.active ? `${kpis.gentani.warn} waspada · ${kpis.gentani.over} over` : 'tutup shift dengan pemakaian aktual'}
+            foot={kpis.gentani.active ? `${kpis.gentani.warn} waspada · ${kpis.gentani.over} over` : 'belum ada pemakaian tercatat'}
           >
             <Mix parts={[
               { key: 'Aman', value: kpis.gentani.ok, color: C.dim },

@@ -147,6 +147,9 @@ const barisLmc = lot => buildDashboard([denganLot(lot)], settings, 7, today).sto
 assert.equal(barisLmc(undefined).stok, 210);
 const bl = barisLmc(lotLmc);
 assert.deepEqual([bl.tersedia, bl.terpakai, bl.stok, bl.akhir, bl.over], [220, 60, 160, 20, false]); // sisa kebutuhan 200 − 60 = 140
+assert.equal(buildDashboard([denganLot(lotLmc)], settings, 7, today).kpis.usage.value, 60);
+assert.equal(buildDashboard([denganLot(undefined)], settings, 7, today).kpis.usage.value, 0); // Open tanpa catatan: belum dihitung
+assert.equal(materialUsageDaily([denganLot(lotLmc)], 'LMC', today, 1)[0].red, 60);
 const habis = barisLmc([...lotLmc, { ...lotLmc[0], produk: '1TR', kg: 200 }]);
 assert.deepEqual([habis.terpakai, habis.stok, habis.over], [260, 0, true]);
 // Gentani ikut catatan, juga di shift Open: batas = 100 kg/lot besar × 0,5 lot

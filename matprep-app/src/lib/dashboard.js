@@ -10,7 +10,9 @@ export function addDays(dateStr, n) {
 
 const inRange = (s, from, to) => (s.tanggal ?? '') >= from && (s.tanggal ?? '') <= to;
 const sumLot = s => PRODUCTS.reduce((a, p) => a + (s.lotBesarMap?.[p] ?? 0), 0);
-const usageOf = s => s.bonLines.reduce((a, l) => a + (l.pemakaianAktual ?? 0), 0);
+// Pemakaian satu material: catatan CASPER (juga saat shift masih Open), tanpa catatan: input aktual shift Closed.
+const pakaiOf = (s, l) => lotKg(s, l.material) ?? (s.status === 'Closed' ? l.pemakaianAktual : null) ?? 0;
+const usageOf = s => s.bonLines.reduce((a, l) => a + pakaiOf(s, l), 0);
 export const deltaPct = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
 
 const SEVERITY = { crit: 0, warn: 1, ok: 2, unset: 3 };
@@ -72,8 +74,8 @@ export function stockRows(shifts, settings) {
     };
   });
 
-  const shared = Math.max(1, ...rows.map(r => r.tersedia)); // skala sebelum pemakaian, supaya batang terlihat turun
-  for (const r of rows) r.cap = Math.max(r.cap || shared, r.stok);
+  const shared = Math.max(1, ...rows.map(r => r.tersedia)); // sebelum pemakaian, supaya batang terlihat turun
+  for (const r of rows) r.cap = Math.max(r.cap || shared, r.tersedia);
   return rows.sort((a, b) =>
     SEVERITY[a.status] - SEVERITY[b.status]
     || (a.min > 0 && b.min > 0 ? a.stok / a.min - b.stok / b.min : 0));
@@ -129,12 +131,12 @@ export function bonToday(shifts, today) {
   };
 }
 
-// Riwayat pemakaian aktual satu material per hari (shift Closed), `days` hari sampai `today`.
+// Riwayat pemakaian satu material per hari, `days` hari sampai `today`.
 export function materialUsageDaily(shifts, material, today, days = 14) {
-  const kg = s => (s.bonLines ?? []).filter(l => l.material === material).reduce((a, l) => a + (l.pemakaianAktual ?? 0), 0);
+  const kg = s => (s.bonLines ?? []).filter(l => l.material === material).reduce((a, l) => a + pakaiOf(s, l), 0);
   return Array.from({ length: days }, (_, i) => {
     const date = addDays(today, i - (days - 1));
-    const day = shifts.filter(s => s.status === 'Closed' && s.tanggal === date);
+    const day = shifts.filter(s => s.tanggal === date);
     const red = day.filter(s => s.shift === 'Red').reduce((a, s) => a + kg(s), 0);
     const white = day.filter(s => s.shift === 'White').reduce((a, s) => a + kg(s), 0);
     return { date, red, white, total: red + white };
@@ -149,9 +151,8 @@ export function buildDashboard(shifts, settings, period, today) {
   const cur = shifts.filter(s => inRange(s, from, today));
   const prev = shifts.filter(s => inRange(s, prevFrom, prevTo));
   const closed = cur.filter(s => s.status === 'Closed');
-  const prevClosed = prev.filter(s => s.status === 'Closed');
 
-  const usage = closed.reduce((a, s) => a + usageOf(s), 0);
+  const usage = cur.reduce((a, s) => a + usageOf(s), 0);
   const lot = cur.reduce((a, s) => a + sumLot(s), 0);
   const productMix = PRODUCTS.map(p => ({ p, value: cur.reduce((a, s) => a + (s.lotBesarMap?.[p] ?? 0), 0) }));
 
@@ -163,7 +164,7 @@ export function buildDashboard(shifts, settings, period, today) {
   const span = Math.max(period, 7);
   const daily = Array.from({ length: span }, (_, i) => {
     const date = addDays(today, i - (span - 1));
-    const day = shifts.filter(s => s.status === 'Closed' && s.tanggal === date);
+    const day = shifts.filter(s => s.tanggal === date);
     const red = day.filter(s => s.shift === 'Red').reduce((a, s) => a + usageOf(s), 0);
     const white = day.filter(s => s.shift === 'White').reduce((a, s) => a + usageOf(s), 0);
     return { date, red, white, total: red + white };
@@ -180,7 +181,7 @@ export function buildDashboard(shifts, settings, period, today) {
   return {
     attention,
     kpis: {
-      usage: { value: usage, delta: deltaPct(usage, prevClosed.reduce((a, s) => a + usageOf(s), 0)) },
+      usage: { value: usage, delta: deltaPct(usage, prev.reduce((a, s) => a + usageOf(s), 0)) },
       bon: { value: cur.length, closed: closed.length, open: cur.length - closed.length },
       lot: { value: lot, delta: deltaPct(lot, prev.reduce((a, s) => a + sumLot(s), 0)) },
       gentani: { active: gActive.length, ok: gCount('ok'), warn: gCount('warn'), over: gCount('over'), total: gentani.length },

@@ -14,7 +14,7 @@ Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, 
 const C = { paper: '#ECE9E2', steel: '#BEC4C6', dim: '#A8AFB2', faint: '#969EA2', bar: '#59636A', grid: 'rgba(255,255,255,0.07)', signal: '#E86C30', danger: '#EB6A5F', tip: '#1B2125', tipText: '#ECE9E2', tipSub: '#BEC4C6' }; // grafik di card cast iron = token tailwind (lingkup .tile)
 const DAYS = 30;
 
-// Grafik pemakaian aktual harian satu material (shift Closed), rata-rata per hari kerja sebagai garis putus.
+// Grafik pemakaian harian satu material, rata-rata per hari kerja sebagai garis putus.
 function UsageChart({ daily, material }) {
   const worked = daily.filter(d => d.total > 0);
   const total = daily.reduce((a, d) => a + d.total, 0);
@@ -98,7 +98,7 @@ export default function Area3D() {
         <section className="tile tone-blue mt-4">
           <div className="tile-body">
             <h2 className="mb-1 text-[13px] font-semibold text-paper">Riwayat pemakaian per material · {DAYS} hari</h2>
-            <p className="mb-3 text-[11px] text-steel-faint">Pemakaian aktual dari bon yang sudah ditutup. Pilih material di sini, di daftar, atau klik di area 3D.</p>
+            <p className="mb-3 text-[11px] text-steel-faint">Pemakaian dari catatan CASPER dan bon yang sudah ditutup. Pilih material di sini, di daftar, atau klik di area 3D.</p>
             <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Pilih material">
               {lines.map(l => {
                 const on = l.material === material;

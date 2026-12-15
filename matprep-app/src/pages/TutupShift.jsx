@@ -54,6 +54,7 @@ export default function TutupShift() {
         status: 'Closed', bonLines: updLines, closedAt: new Date().toISOString(),
       });
       setView(v => ({ ...v, bon: db.getShiftById(currentBonId) }));
+      useStore.setState({}); // status shift di sidebar ikut diperbarui (modal sudah tertutup sebelum await selesai)
     };
 
     showModal(
