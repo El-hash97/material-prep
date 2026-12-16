@@ -34,7 +34,8 @@ Header: `Authorization: Bearer <INGEST_API_KEY>`.
 
 ## Grafik per lot dan batas pemakaian
 
-Kartu **Pemakaian dari CASPER** (Dashboard dan Tutup Shift) menampilkan grafik garis untuk satu produk dan satu material; tabel lama ada
+Kartu **Pemakaian dari CASPER** (Dashboard dan Tutup Shift) menampilkan semua material dari satu produk sekaligus, satu kartu grafik
+garis per material, urut seperti di Pengaturan. Kartu dengan lot di luar batas bergaris tepi merah dan menyebut no. lotnya. Tabel lama ada
 di tombol **Tabel**. Kode: `src/components/GrafikLot.jsx`, hitungannya `grafikLot` dan `statusLot` di `src/lib/calc.js`.
 
 - Satu titik = satu tapping = satu lot besar, sampai sekitar 45 per shift. Sumbu X hanya no. tapping CASPER, yang mulai lagi dari 1 tiap
