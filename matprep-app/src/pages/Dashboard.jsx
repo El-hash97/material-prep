@@ -57,6 +57,13 @@ const STATUS = {
   unset: { Icon: CircleDashed, label: 'Min belum diatur', icon: 'text-steel-faint', fill: 'bg-steel-dim' },
 };
 
+const GENTANI_MAX = 120; // ujung kanan batang gentani, %
+const GENTANI = {
+  over: { Icon: TriangleAlert, label: 'Di atas gentani', icon: 'text-danger' },
+  warn: { Icon: CircleAlert, label: 'Waspada', icon: 'text-signal' },
+  ok:   { Icon: CircleCheck, label: 'Aman', icon: 'text-success' },
+};
+
 function TileHead({ label, meta, children }) {
   return (
     <div className="tile-head">
@@ -300,7 +307,7 @@ function BonTodayTile({ data, navigate, defaultShift }) {
 }
 
 function GentaniRow({ r, ambang, i }) {
-  const MAX = 120;
+  const MAX = GENTANI_MAX;
   const fill = r.status === 'over' ? 'bg-danger' : r.status === 'warn' ? 'bg-signal' : 'bg-steel';
   return (
     <div
@@ -399,19 +406,18 @@ function Trend({ daily, nama }) {
 
 const kg2 = n => fmtNum(Math.round(n * 100) / 100);
 
-// Produksi dan pemakaian hari ini per material. riwayat (rentang 7 atau 30 hari): tambah grafik per hari, klik material untuk menggantinya.
-function HarianTile({ d, shifts, riwayat }) {
+// Produksi dan pemakaian hari ini per material terhadap gentani. riwayat (rentang 7 atau 30 hari): tambah grafik per hari, klik material untuk menggantinya.
+function HarianTile({ d, shifts, riwayat, ambang }) {
   const [pilih, setPilih] = useState(null); // null = semua material
   const { products, materials, lot, rencana, pcs, kg } = d.usageToday;
   const material = riwayat && materials.some(m => m.material === pilih) ? pilih : null;
   const nama = material ?? 'Semua material';
   const daily = material ? materialUsageDaily(shifts, material, todayStr(), d.daily.length) : d.daily;
-  const maks = Math.max(1, ...materials.map(m => m.kg));
   const Baris = riwayat ? 'button' : 'div';
   const klik = m => (riwayat ? { type: 'button', 'aria-pressed': material === m, onClick: () => setPilih(m) } : {});
   return (
     <section className="tile tone-blue md:col-span-12">
-      <TileHead label="Pemakaian harian" meta={`Hari ini ${formatDate(todayStr())} · produksi dan kg per material`} />
+      <TileHead label="Pemakaian harian" meta={`Hari ini ${formatDate(todayStr())} · produksi dan pemakaian terhadap gentani`} />
       <div className={`tile-body grid grid-cols-1 gap-x-6 gap-y-5 ${riwayat ? 'xl:grid-cols-2' : ''}`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -450,7 +456,7 @@ function HarianTile({ d, shifts, riwayat }) {
           ) : (
             <>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h3 className="text-xs font-semibold text-steel">Pemakaian hari ini per material</h3>
+                <h3 className="text-xs font-semibold text-steel">Pemakaian hari ini terhadap gentani</h3>
                 <Baris {...klik(null)} className={`text-xs font-semibold tabular-nums ${riwayat ? 'transition-colors hover:text-signal' : ''} ${riwayat && material === null ? 'text-signal' : 'text-paper'}`}>
                   Semua material {kg2(kg)} kg
                 </Baris>
@@ -458,6 +464,7 @@ function HarianTile({ d, shifts, riwayat }) {
               <ul className="m-0 list-none p-0">
                 {materials.map((m, i) => {
                   const aktif = material === m.material;
+                  const st = GENTANI[m.status];
                   const bagian = products.filter(x => m.per[x.p] > 0).map(x => ({ nama: namaLot(x.p), kg: m.per[x.p], warna: PRODUCT_TONES[x.p].color }));
                   // pemakaian dari shift tanpa catatan CASPER tidak punya rincian produk
                   const lain = m.kg - bagian.reduce((t, x) => t + x.kg, 0);
@@ -465,24 +472,37 @@ function HarianTile({ d, shifts, riwayat }) {
                   return (
                     <li key={m.material} className="border-t border-white/[0.05]">
                       <Baris {...klik(m.material)}
-                        className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:py-1.5 text-left sm:grid-cols-[136px_minmax(0,1fr)_64px] ${riwayat ? 'transition-colors hover:bg-white/[0.04]' : ''} ${aktif ? 'bg-white/[0.06]' : ''}`}>
+                        className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:py-1.5 text-left sm:grid-cols-[136px_minmax(0,1fr)_112px] ${riwayat ? 'transition-colors hover:bg-white/[0.04]' : ''} ${aktif ? 'bg-white/[0.06]' : ''}`}>
                         <span className={`truncate text-xs font-semibold ${riwayat ? 'group-hover:text-signal' : ''} ${aktif ? 'text-signal' : 'text-paper'}`} title={m.material}>{m.material}</span>
                         <span className="order-last col-span-2 block min-w-0 sm:order-none sm:col-span-1">
-                          <span className="anim-grow flex h-3 gap-0.5 overflow-hidden rounded-r-[4px]" style={{ ...stagger(i), width: pctOf(m.kg, maks), minWidth: 3 }} aria-hidden="true">
-                            {bagian.map(x => <i key={x.nama} style={{ flex: x.kg, backgroundColor: x.warna }} title={`${x.nama} ${kg2(x.kg)} kg`} />)}
-                          </span>
+                          {m.pct !== null && (
+                            <span className="relative block h-4" aria-hidden="true">
+                              <span className="absolute inset-x-0 top-1.5 h-1 rounded-[2px] bg-iron-700" />
+                              <span className="anim-grow absolute left-0 top-0.5 flex h-3 gap-0.5 overflow-hidden rounded-r-[4px] transition-[width] duration-700 ease-out" style={{ ...stagger(i), width: pctOf(m.pct, GENTANI_MAX) }}>
+                                {bagian.map(x => <i key={x.nama} style={{ flex: x.kg, backgroundColor: x.warna }} title={`${x.nama} ${kg2(x.kg)} kg`} />)}
+                              </span>
+                              <span className="absolute inset-y-0 w-px bg-steel-dim" style={{ left: pctOf(ambang, GENTANI_MAX) }} />
+                              <span className="absolute inset-y-0 w-0.5 bg-paper" style={{ left: pctOf(100, GENTANI_MAX) }} />
+                            </span>
+                          )}
                           <span className="mt-1 block text-[10px] leading-snug tabular-nums text-steel-faint">
-                            {bagian.map(x => `${x.nama} ${kg2(x.kg)}`).join(' · ')}{m.perLot !== null && ` · ${kg2(m.perLot)} kg/lot`}
+                            {bagian.map(x => `${x.nama} ${kg2(x.kg)}`).join(' · ')}
                           </span>
                         </span>
-                        <span className="text-right text-xs font-semibold tabular-nums text-paper">{kg2(m.kg)}<span className="ml-0.5 text-[10px] font-medium text-steel-faint">kg</span></span>
+                        <span className="text-right tabular-nums">
+                          <span className="flex items-center justify-end gap-1 text-xs font-semibold text-paper">
+                            {st && <st.Icon size={11} className={st.icon} role="img" aria-label={st.label} />}
+                            {m.pct === null ? `${kg2(m.kg)} kg` : `${m.pct > GENTANI_MAX ? '▸' : ''}${Math.round(m.pct)}%`}
+                          </span>
+                          <span className="block text-[10px] text-steel-faint">{m.pct === null ? 'tanpa gentani' : `${kg2(m.kg)} / ${kg2(m.batas)} kg`}</span>
+                        </span>
                       </Baris>
                     </li>
                   );
                 })}
               </ul>
               <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
-                Warna batang = produk, sama dengan kartu produksi. {riwayat ? 'Klik material untuk melihat grafik hariannya.' : 'Pilih 7 atau 30 Hari di atas untuk grafik per hari.'} kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
+                Warna batang = produk, sama dengan kartu produksi. {riwayat ? 'Klik material untuk melihat grafik hariannya.' : 'Pilih 7 atau 30 Hari di atas untuk grafik per hari.'} Garis tipis = waspada {ambang}%, garis tebal = 100% gentani. Batas kg = kebutuhan per lot di Pengaturan × lot yang sudah tercatat memakai material itu.
               </p>
             </>
           )}
@@ -497,7 +517,7 @@ export default function Dashboard() {
   const setCurrentBonId = useStore(s => s.setCurrentBonId);
   const [period, setPeriod] = useState(1);
   const [showAllStock, setShowAllStock] = useState(false);
-  const [segar, setSegar] = useState({ n: 0, sibuk: false, gagal: false }); // n: versi data, naik tiap Segarkan
+  const [segar, setSegar] = useState({ n: 0, sibuk: false, gagal: false, jam: new Date() }); // n: versi data, jam: terakhir berhasil diambil
 
   const settings = db.getSettings();
   const shifts = db.getShifts();
@@ -512,11 +532,18 @@ export default function Dashboard() {
   const menunggu = new Map();
   for (const r of db.getLotMenunggu()) menunggu.set(r.material, (menunggu.get(r.material) ?? 0) + r.kg);
 
-  async function segarkan() {
-    setSegar(s => ({ ...s, sibuk: true }));
+  async function segarkan(otomatis = false) {
+    if (!otomatis) setSegar(s => ({ ...s, sibuk: true }));
     const gagal = await db.refresh().then(() => false, e => { console.error(e); return true; });
-    setSegar(s => ({ n: s.n + 1, sibuk: false, gagal }));
+    setSegar(s => ({ n: s.n + 1, sibuk: otomatis && s.sibuk, gagal, jam: gagal ? s.jam : new Date() }));
   }
+  // Data live: ambil ulang tiap menit, hanya saat layar terlihat (Neon tidak dibangunkan oleh tab yang ditinggal).
+  useEffect(() => {
+    const ambil = () => { if (!document.hidden) segarkan(true); };
+    const t = setInterval(ambil, 60_000);
+    document.addEventListener('visibilitychange', ambil);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', ambil); };
+  }, []);
 
   const stockShown = showAllStock ? d.stock : d.stock.slice(0, 6);
   const unsetCount = d.stock.filter(r => r.status === 'unset').length;
@@ -533,6 +560,7 @@ export default function Dashboard() {
               <span className={`h-1.5 w-1.5 rounded-full ${activeShift ? 'bg-success' : 'bg-steel-faint'}`} />
               {activeShift ? `Shift ${activeShift.shift} · Open${activeShift.waktu ? ` · ${activeShift.waktu}` : ''}` : 'Semua shift tertutup'}
             </span>
+            <span className="text-[11px] tabular-nums">Diperbarui {segar.jam.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}, otomatis tiap menit</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -543,7 +571,7 @@ export default function Dashboard() {
               </button>
             ))}
           </div>
-          <button className="btn btn-outline btn-sm" onClick={segarkan} disabled={segar.sibuk}>
+          <button className="btn btn-outline btn-sm" onClick={() => segarkan()} disabled={segar.sibuk}>
             <RefreshCw size={14} className={segar.sibuk ? 'animate-spin' : ''} />{segar.sibuk ? 'Memuat…' : 'Segarkan'}
           </button>
           {activeShift ? (
@@ -654,15 +682,15 @@ export default function Dashboard() {
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
-          {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} />}
+          {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} ambang={ambang} />}
 
-          {activeShift && <CatatanLot key={`${activeShift.id}-${segar.n}`} shiftId={activeShift.id} />}
+          {activeShift && <CatatanLot key={activeShift.id} shiftId={activeShift.id} versi={segar.n} />}
 
           <section className="tile tone-blue md:col-span-7">
-            <TileHead label="Pemakaian vs gentani" meta={`% dari batas · ┃ ${ambang}% waspada · ┃ 100% batas`} />
+            <TileHead label="Pemakaian vs gentani" meta={`Berjalan sejak tapping pertama · % dari batas · ┃ ${ambang}% waspada · ┃ 100% batas`} />
             <div className="tile-body">
               {d.gentani.length === 0 ? (
-                <Empty>Belum ada data gentani pada rentang ini. Gentani dihitung saat shift ditutup dengan pemakaian aktual.</Empty>
+                <Empty>Belum ada pemakaian pada rentang ini. Gentani langsung terhitung begitu tapping pertama masuk dari CASPER.</Empty>
               ) : (
                 <div className="flex flex-col gap-2.5">
                   {d.gentani.map((r, i) => <GentaniRow key={r.material} r={r} ambang={ambang} i={i} />)}

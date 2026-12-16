@@ -5,17 +5,18 @@ import GrafikLot from './GrafikLot';
 
 const jam = iso => new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-// Catatan pemakaian per tapping yang dikirim CASPER untuk satu shift (hanya baca). Muat ulang: ganti key.
-export default function CatatanLot({ shiftId, className = 'md:col-span-12' }) {
+// Catatan pemakaian per tapping yang dikirim CASPER untuk satu shift (hanya baca). versi berubah = ambil ulang; isi lama
+// tetap tampil selama menunggu, jadi pilihan produk dan Grafik/Tabel tidak kembali ke awal.
+export default function CatatanLot({ shiftId, versi, className = 'md:col-span-12' }) {
   const [rows, setRows] = useState(null); // null = memuat, 'gagal' = error
   const [tampil, setTampil] = useState('Grafik');
   useEffect(() => {
     let aktif = true;
     db.getCatatanLot(shiftId)
       .then(r => { if (aktif) setRows(r); })
-      .catch(e => { console.error(e); if (aktif) setRows('gagal'); });
+      .catch(e => { console.error(e); if (aktif) setRows(r => (Array.isArray(r) ? r : 'gagal')); });
     return () => { aktif = false; };
-  }, [shiftId]);
+  }, [shiftId, versi]);
 
   const ada = Array.isArray(rows) && rows.length > 0;
   return (

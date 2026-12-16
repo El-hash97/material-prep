@@ -104,7 +104,6 @@ assert.ok(d.attention.some(a => a.level === 'crit' && a.text === 'Sn di bawah mi
 // Produksi dan pemakaian hari ini: shift Closed tanpa catatan CASPER memakai lot rencana (10 lot × 3 × pcs 2TR).
 assert.equal(d.usageToday.lot, 10);
 assert.equal(d.usageToday.kg, 54); // LMC 50 + Sn 4, Cu belum tercatat
-assert.equal(d.usageToday.materials[0].perLot, 5); // 50 kg / 10 lot
 // Shift Open dengan catatan CASPER: lot = tapping (lotProduk), 1TR masuk TR; kg per produk terpisah; shift hari lain tidak ikut.
 const openLot = {
   ...closed(today, 'White', [line('Carbon', {}), line('Cu', {})]), status: 'Open', lotBesarMap: { '2TR': 30, KAI: 7 },
@@ -113,9 +112,14 @@ const openLot = {
     { produk: 'KAI', material: 'Carbon', kg: 44, lot: 1, lotProduk: 2 }, { produk: 'KAI', material: 'Cu', kg: 8, lot: 2, lotProduk: 2 },
   ],
 };
-const hari = buildDashboard([openLot, shifts[1]], { ...DEFAULT_SETTINGS, rasioKonversi: 3, pcsPerLotKecil: { '2TR': 15, '1TR': 15, KAI: 120, CRANK: 45 } }, 7, today).usageToday;
+const takaran = { '2TR': { Carbon: 45 }, '1TR': { Carbon: 45 }, KAI: { Carbon: 30, Cu: 5 } };
+const hari = buildDashboard([openLot, shifts[1]], { ...DEFAULT_SETTINGS, materials: takaran, rasioKonversi: 3, pcsPerLotKecil: { '2TR': 15, '1TR': 15, KAI: 120, CRANK: 45 } }, 7, today).usageToday;
 assert.deepEqual(hari.products, [{ p: '2TR', lot: 4, rencana: 30, pcs: 180 }, { p: 'KAI', lot: 2, rencana: 7, pcs: 720 }]);
-assert.deepEqual(hari.materials, [{ material: 'Carbon', kg: 144, per: { '2TR': 100, KAI: 44 }, perLot: 24 }, { material: 'Cu', kg: 8, per: { KAI: 8 }, perLot: 4 }]);
+// Gentani berjalan selama shift Open: batas = kebutuhan per lot × lot yang memakai material itu; urut dari % tertinggi
+assert.deepEqual(hari.materials, [
+  { material: 'Carbon', kg: 144, per: { '2TR': 100, KAI: 44 }, batas: 120, pct: 120, status: 'over' },
+  { material: 'Cu', kg: 8, per: { KAI: 8 }, batas: 10, pct: 80, status: 'ok' },
+]);
 assert.equal(buildDashboard([{ ...openLot, lot: undefined }], settings, 7, today).usageToday.lot, 0); // Open tanpa catatan = belum produksi
 
 // Shift Open: stok = sisa + bon; status dari stok sekarang, proyeksi akhir shift hanya informasi.

@@ -8,6 +8,8 @@ const OLD_SETTINGS_KEY = 'matprep_settings';
 
 const deepCopy = o => JSON.parse(JSON.stringify(o));
 
+let queue = Promise.resolve(); // penulisan ke server, berurutan
+
 let settings = null;   // null = belum pernah disimpan, pakai default
 let shifts = [];       // terbaru di depan
 let lot = [];          // ringkasan catatan pemakaian CASPER: { shiftId (null = menunggu), produk, material, kg, lot }
@@ -22,7 +24,6 @@ async function call(method, path, body) {
   return res.json();
 }
 
-let queue = Promise.resolve();
 let warned = false;
 function persist(method, path, body) {
   queue = queue.then(() => call(method, path, body)).catch(e => {
@@ -46,8 +47,15 @@ function baca(s) {
   return l.length ? { ...deepCopy(s), lot: deepCopy(l) } : deepCopy(s);
 }
 
+// Jawaban yang sudah usang dibuang: ada pemuatan yang lebih baru, atau ada penulisan selama menunggu (dimuat ulang).
+let pemuatan = 0;
 async function muat() {
+  const nomor = ++pemuatan;
+  await queue;
+  const antrean = queue;
   const remote = await call('GET', 'data');
+  if (nomor !== pemuatan) return;
+  if (antrean !== queue) return muat();
   settings = remote.settings;
   shifts = remote.shifts;
   lot = remote.lot ?? [];
@@ -80,7 +88,7 @@ export const db = {
   },
 
   // Ambil ulang dari server (catatan CASPER baru); penulisan yang masih antre diselesaikan dulu.
-  async refresh() { await queue; await muat(); },
+  refresh: () => muat(),
   getLotMenunggu() { return deepCopy(lot.filter(r => r.shiftId === null)); },
   getCatatanLot: id => call('GET', `catatan-lot/${encodeURIComponent(id)}`),
 

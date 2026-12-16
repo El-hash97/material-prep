@@ -126,11 +126,12 @@ export function bonToday(shifts, today) {
 
 // Produksi dan pemakaian per material pada satu tanggal. Lot produksi = tapping CASPER; shift Closed tanpa catatan CASPER memakai
 // lot rencananya (sama dengan pakaiOf), shift Open tanpa catatan = belum ada produksi. 2TR dan 1TR digabung (kunciLot).
+// batas, pct, status = gentani (gentaniUsage) untuk shift yang sama, jadi ikut berjalan selama shift Open; pct null = tanpa gentani.
 export function usageToday(shifts, settings, today) {
   const pcsPer = { ...DEFAULT_SETTINGS.pcsPerLotKecil, ...settings.pcsPerLotKecil };
+  const hariIni = shifts.filter(s => s.tanggal === today && !isOpname(s));
   const produksi = {}, kgMat = {};
-  for (const s of shifts) {
-    if (s.tanggal !== today || isOpname(s)) continue;
+  for (const s of hariIni) {
     const adaCatatan = (s.lot ?? []).length > 0;
     for (const p of PRODUCTS) {
       const rencana = s.lotBesarMap?.[p] ?? 0;
@@ -145,11 +146,11 @@ export function usageToday(shifts, settings, today) {
     }
   }
   const products = Object.values(produksi).filter(x => x.lot > 0 || x.rencana > 0);
-  const memakai = (p, m) => m.per[p] > 0 || PRODUCTS.some(q => kunciLot(q) === p && settings.materials?.[q]?.[m.material] > 0);
+  const gentani = new Map(gentaniUsage(hariIni, settings).map(g => [g.material, g]));
   const materials = Object.values(kgMat).filter(m => m.kg !== 0).map(m => {
-    const lot = products.filter(x => memakai(x.p, m)).reduce((a, x) => a + x.lot, 0);
-    return { ...m, perLot: lot > 0 ? m.kg / lot : null };
-  }).sort((a, b) => b.kg - a.kg);
+    const { batas = 0, pct = null, status = 'off' } = gentani.get(m.material) ?? {};
+    return { ...m, batas, pct, status };
+  }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.kg - a.kg);
   const sum = (list, k) => list.reduce((a, x) => a + x[k], 0);
   return { products, materials, lot: sum(products, 'lot'), rencana: sum(products, 'rencana'), pcs: sum(products, 'pcs'), kg: sum(materials, 'kg') };
 }

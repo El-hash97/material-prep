@@ -56,9 +56,13 @@ Kartu **Pemakaian harian** di Dashboard (hitungannya `usageToday` di `src/lib/da
 - "Hari ini" = semua bon bertanggal hari ini, Red dan White dijumlahkan. 2TR dan 1TR digabung sebagai TR.
 - Produksi = lot besar (tapping) yang tercatat dari CASPER dibanding lot rencana bon; pcs = lot × rasio konversi × pcs per lot kecil.
   Bon Closed tanpa catatan CASPER memakai lot rencananya. Tapping yang tidak punya catatan material tidak terhitung.
-- Tiap material satu batang mendatar, panjangnya kg hari ini pada skala yang sama, dibagi warna per produk. Pemakaian dari shift tanpa
+- Tiap material satu batang mendatar terhadap **gentani** (garis tebal = 100%, garis tipis = ambang waspada), urut dari % tertinggi dan
+  dibagi warna per produk. Pemakaian dari shift tanpa
   catatan CASPER tampil abu-abu ("Tanpa rincian produk").
-- kg/lot = kg hari ini ÷ lot produk yang memakai material itu. Dashboard dibuka pada rentang 1 Hari, tanpa grafik per hari. Pilih 7 atau 30 Hari untuk menampilkannya, lalu klik material.
+- Gentani berjalan selama shift masih *Open*, tidak menunggu Tutup Shift: batas kg = kebutuhan per lot besar di Pengaturan × lot yang sudah
+  tercatat memakai material itu (`gentaniUsage` di `src/lib/calc.js`). Material yang diisi sekali per charge, misalnya Carbon, hanya
+  menghitung tapping yang membawa catatannya. Tanpa catatan CASPER, material baru terhitung setelah shift ditutup dengan pemakaian aktual.
+- Dashboard mengambil data terbaru sendiri tiap menit selama layarnya terlihat. CASPER mengirim tiap 5 menit. Dashboard dibuka pada rentang 1 Hari, tanpa grafik per hari. Pilih 7 atau 30 Hari untuk menampilkannya, lalu klik material.
 - Jumlah lot berasal dari `lotProduk` di `GET /api/data` (tanpa perubahan tabel).
 
 ## Stok Saat Ini dan Reset Data
