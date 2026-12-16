@@ -56,6 +56,8 @@ Kartu **Pemakaian harian** di Dashboard (hitungannya `usageToday` di `src/lib/da
 - "Hari ini" = semua bon bertanggal hari ini, Red dan White dijumlahkan. 2TR dan 1TR digabung sebagai TR.
 - Produksi = lot besar (tapping) yang tercatat dari CASPER dibanding lot rencana bon; pcs = lot × rasio konversi × pcs per lot kecil.
   Bon Closed tanpa catatan CASPER memakai lot rencananya. Tapping yang tidak punya catatan material tidak terhitung.
+- Tiap material satu batang mendatar, panjangnya kg hari ini pada skala yang sama, dibagi warna per produk. Pemakaian dari shift tanpa
+  catatan CASPER tampil abu-abu ("Tanpa rincian produk").
 - kg/lot = kg hari ini ÷ lot produk yang memakai material itu. Klik material untuk grafik hariannya (7 atau 30 hari, ikut pilihan di atas).
 - Jumlah lot berasal dari `lotProduk` di `GET /api/data` (tanpa perubahan tabel).
 

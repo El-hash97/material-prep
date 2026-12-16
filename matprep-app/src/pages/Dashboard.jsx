@@ -423,8 +423,7 @@ function HarianTile({ d, shifts }) {
   const material = materials.some(m => m.material === pilih) ? pilih : null;
   const nama = material ?? 'Semua material';
   const daily = material ? materialUsageDaily(shifts, material, todayStr(), d.daily.length) : d.daily;
-  const baris = [{ material: null, kg, per: null, perLot: lot > 0 ? kg / lot : null }, ...materials];
-  const sel = 'px-2 py-1.5 text-right tabular-nums';
+  const maks = Math.max(1, ...materials.map(m => m.kg));
   return (
     <section className="tile tone-blue md:col-span-12">
       <TileHead label="Pemakaian harian" meta={`Hari ini ${formatDate(todayStr())} · produksi dan kg per material`} />
@@ -460,44 +459,44 @@ function HarianTile({ d, shifts }) {
           {materials.length === 0 ? (
             <Empty>Pemakaian per material muncul setelah tapping pertama hari ini masuk dari CASPER.</Empty>
           ) : (
-            <table className="w-full text-xs">
-              <caption className="sr-only">Pemakaian hari ini per material dalam kg</caption>
-              <thead>
-                <tr className="text-[10px] text-steel-faint">
-                  <th scope="col" className="px-2 pb-2 text-left font-semibold">Material</th>
-                  {products.map(x => <th key={x.p} scope="col" className="hidden px-2 pb-2 text-right font-semibold sm:table-cell">{namaLot(x.p)}</th>)}
-                  <th scope="col" className="px-2 pb-2 text-right font-semibold">kg/lot</th>
-                  <th scope="col" className="px-2 pb-2 text-right font-semibold">Hari ini (kg)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {baris.map(m => {
+            <>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="text-xs font-semibold text-steel">Pemakaian hari ini per material</h3>
+                <button type="button" aria-pressed={material === null} onClick={() => setPilih(null)}
+                  className={`text-xs font-semibold tabular-nums transition-colors hover:text-signal ${material === null ? 'text-signal' : 'text-paper'}`}>
+                  Semua material {kg2(kg)} kg
+                </button>
+              </div>
+              <ul className="m-0 list-none p-0">
+                {materials.map((m, i) => {
                   const aktif = material === m.material;
+                  const bagian = products.filter(x => m.per[x.p] > 0).map(x => ({ nama: namaLot(x.p), kg: m.per[x.p], warna: PRODUCT_TONES[x.p].color }));
+                  // pemakaian dari shift tanpa catatan CASPER tidak punya rincian produk
+                  const lain = m.kg - bagian.reduce((t, x) => t + x.kg, 0);
+                  if (lain > 0.005) bagian.push({ nama: 'Tanpa rincian produk', kg: lain, warna: C.dim });
                   return (
-                    <tr key={m.material ?? 'semua'} className={`border-t border-white/[0.05] ${aktif ? 'bg-white/[0.06]' : ''}`}>
-                      <th scope="row" className="p-0 text-left font-semibold">
-                        <button type="button" aria-pressed={aktif} onClick={() => setPilih(m.material)}
-                          className={`w-full px-2 py-1.5 text-left transition-colors hover:text-signal ${aktif ? 'text-signal' : 'text-paper'}`}>
-                          {m.material ?? 'Semua material'}
-                        </button>
-                      </th>
-                      {products.map(x => (
-                        <td key={x.p} className={`${sel} hidden text-steel-faint sm:table-cell`}>
-                          {m.per ? (m.per[x.p] ? kg2(m.per[x.p]) : '—') : kg2(materials.reduce((a, y) => a + (y.per[x.p] ?? 0), 0))}
-                        </td>
-                      ))}
-                      <td className={`${sel} text-steel`}>{m.perLot === null ? '—' : kg2(m.perLot)}</td>
-                      <td className={`${sel} font-semibold text-paper`}>{kg2(m.kg)}</td>
-                    </tr>
+                    <li key={m.material} className="border-t border-white/[0.05]">
+                      <button type="button" aria-pressed={aktif} onClick={() => setPilih(m.material)}
+                        className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:py-1.5 text-left transition-colors hover:bg-white/[0.04] sm:grid-cols-[136px_minmax(0,1fr)_64px] ${aktif ? 'bg-white/[0.06]' : ''}`}>
+                        <span className={`truncate text-xs font-semibold group-hover:text-signal ${aktif ? 'text-signal' : 'text-paper'}`} title={m.material}>{m.material}</span>
+                        <span className="order-last col-span-2 block min-w-0 sm:order-none sm:col-span-1">
+                          <span className="anim-grow flex h-3 gap-0.5 overflow-hidden rounded-r-[4px]" style={{ ...stagger(i), width: pctOf(m.kg, maks), minWidth: 3 }} aria-hidden="true">
+                            {bagian.map(x => <i key={x.nama} style={{ flex: x.kg, backgroundColor: x.warna }} title={`${x.nama} ${kg2(x.kg)} kg`} />)}
+                          </span>
+                          <span className="mt-1 block text-[10px] leading-snug tabular-nums text-steel-faint">
+                            {bagian.map(x => `${x.nama} ${kg2(x.kg)}`).join(' · ')}{m.perLot !== null && ` · ${kg2(m.perLot)} kg/lot`}
+                          </span>
+                        </span>
+                        <span className="text-right text-xs font-semibold tabular-nums text-paper">{kg2(m.kg)}<span className="ml-0.5 text-[10px] font-medium text-steel-faint">kg</span></span>
+                      </button>
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          )}
-          {materials.length > 0 && (
-            <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
-              Klik material untuk melihat grafik hariannya. kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
-            </p>
+              </ul>
+              <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
+                Warna batang = produk, sama dengan kartu produksi. Klik material untuk melihat grafik hariannya. kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
+              </p>
+            </>
           )}
         </div>
       </div>
