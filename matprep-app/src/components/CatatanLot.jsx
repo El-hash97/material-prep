@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { db } from '../store/db';
 import { fmtNum } from '../lib/calc';
+import GrafikLot from './GrafikLot';
 
 const jam = iso => new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // Catatan pemakaian per tapping yang dikirim CASPER untuk satu shift (hanya baca). Muat ulang: ganti key.
 export default function CatatanLot({ shiftId, className = 'md:col-span-12' }) {
   const [rows, setRows] = useState(null); // null = memuat, 'gagal' = error
+  const [tampil, setTampil] = useState('Grafik');
   useEffect(() => {
     let aktif = true;
     db.getCatatanLot(shiftId)
@@ -22,16 +24,23 @@ export default function CatatanLot({ shiftId, className = 'md:col-span-12' }) {
         <div>
           <div className="tile-label">Pemakaian dari CASPER</div>
           <div className="mt-1.5 text-[11px] font-medium text-steel-faint">
-            Per tapping melting, terbaru di atas{ada ? ` · ${rows.length} catatan` : ''}
+            {tampil === 'Grafik' ? 'Per lot di shift ini, 1 tapping = 1 lot' : 'Per tapping melting, terbaru di atas'}{ada ? ` · ${rows.length} catatan` : ''}
           </div>
         </div>
+        {ada && (
+          <div className="segmented shrink-0" role="group" aria-label="Tampilan pemakaian">
+            {['Grafik', 'Tabel'].map(t => (
+              <button key={t} type="button" className="seg-btn" data-active={tampil === t} aria-pressed={tampil === t} onClick={() => setTampil(t)}>{t}</button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="tile-body">
         {!ada ? (
           <p className="text-xs text-steel-faint" role="status">
             {rows === null ? 'Memuat catatan…' : rows === 'gagal' ? 'Catatan belum bisa dimuat. Tekan Segarkan atau muat ulang halaman.' : 'Belum ada catatan pemakaian di shift ini.'}
           </p>
-        ) : (
+        ) : tampil === 'Grafik' ? <GrafikLot rows={rows} /> : (
           <div className="-mx-4 max-h-[360px] overflow-auto px-4">
             <table className="data-table min-w-[640px]">
               <thead>

@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot, materialUsageDaily } = await vite.ssrLoadModule('/src/lib/dashboard.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
-const { karungOf, karungKeMinimum, tengahShift, gentaniUsage, buildBonLines } = await vite.ssrLoadModule('/src/lib/calc.js');
+const { karungOf, karungKeMinimum, tengahShift, gentaniUsage, buildBonLines, statusLot, batasLotSalah, grafikLot } = await vite.ssrLoadModule('/src/lib/calc.js');
 
 // Pemakaian setengah shift: tersedia = sisa 20 + bon 100 = 120, rencana 100
 const tl = { sisaStok: 20, bonFinal: 100, bonFinalOverride: null, totalTepat: 100 };
@@ -14,6 +14,25 @@ assert.equal(tengahShift(tl, 40).status, 'ok');          // proyeksi 80 ≤ renc
 assert.equal(tengahShift(tl, 55).status, 'diatas');      // proyeksi 110 > rencana, ≤ 120
 assert.deepEqual(tengahShift(tl, 70), { tersedia: 120, stokSekarang: 50, proyeksi: 140, kurang: 20, status: 'habis' });
 assert.equal(tengahShift(tl, 200).stokSekarang, 0);
+
+// Batas pemakaian per lot: nilai tepat di batas masih aman, 0 = tanpa batas, lot tanpa material tidak dinilai
+assert.deepEqual([39, 40, 50, 51, 0, null].map(kg => statusLot(kg, { min: 40, max: 50 })), ['bawah', null, null, 'atas', null, null]);
+assert.equal(statusLot(999, { min: 40, max: 0 }), null);
+assert.equal(statusLot(5, undefined), null);
+const setBatas = { materials: { '2TR': { LMC: 1, Carbon: 45 }, KAI: { Cu: 4 } }, batasLot: { '2TR': { Carbon: { min: 40, max: 50 } }, KAI: { Cu: { min: 5, max: 3 } } } };
+assert.deepEqual(batasLotSalah(setBatas), ['Cu (KAI)']);
+assert.deepEqual(batasLotSalah({ materials: setBatas.materials }), []); // pengaturan lama tanpa batasLot
+const gLot = grafikLot([
+  { externalId: 'c', jenis: 'lot', produk: '2TR', bahan: [{ material: 'Carbon', kg: 58 }] },
+  { externalId: 'x', jenis: 'penyesuaian', produk: '2TR', bahan: [{ material: 'Carbon', kg: -5 }] },
+  { externalId: 'b', jenis: 'lot', produk: 'KAI', bahan: [{ material: 'Cu', kg: 4 }] },
+  { externalId: 'a', jenis: 'lot', produk: '2TR', bahan: [{ material: 'Lama', kg: 2 }, { material: 'LMC', kg: 1 }, { material: 'Carbon', kg: 0 }] },
+], setBatas);
+assert.deepEqual(gLot['2TR'].lots.map(r => r.externalId), ['a', 'c']); // terlama di depan, koreksi tidak ikut
+assert.deepEqual(Object.keys(gLot['2TR'].materials), ['LMC', 'Carbon', 'Lama']); // urutan Pengaturan, lalu yang sudah dihapus
+assert.deepEqual(gLot['2TR'].materials.Carbon.kg, [null, 58]);
+assert.deepEqual(gLot['2TR'].materials.Carbon.status, [null, 'atas']);
+assert.deepEqual(grafikLot([], setBatas), {});
 
 // Saran bon per karung
 assert.equal(karungOf(0, 25), 0);

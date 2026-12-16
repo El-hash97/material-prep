@@ -179,3 +179,37 @@ export function tengahShift(line, kg) {
   const status = proyeksi > tersedia ? 'habis' : proyeksi > line.totalTepat ? 'diatas' : 'ok';
   return { tersedia, stokSekarang: Math.max(0, tersedia - pakai), proyeksi, kurang: Math.max(0, proyeksi - tersedia), status };
 }
+
+// Pemakaian satu lot terhadap batas Pengaturan (settings.batasLot[produk][material]); batas 0/kosong = tidak dipakai.
+export function statusLot(kg, batas) {
+  if (!(kg > 0)) return null; // lot tidak memakai material ini
+  if (batas?.max > 0 && kg > batas.max) return 'atas';
+  if (batas?.min > 0 && kg < batas.min) return 'bawah';
+  return null;
+}
+
+// Material yang batas maksnya lebih kecil dari minnya: ['Carbon (2TR)', …]
+export function batasLotSalah(settings) {
+  return Object.entries(settings.materials).flatMap(([p, mats]) => Object.keys(mats)
+    .filter(m => { const b = settings.batasLot?.[p]?.[m]; return b?.max > 0 && b.max < b.min; })
+    .map(m => `${m} (${p})`));
+}
+
+// Catatan CASPER satu shift (terbaru di depan) → { produk: { lots terlama di depan, materials: { nama: { batas, kg[], status[] } } } }.
+// Koreksi shift tertutup tidak ikut; kg null = lot tidak memakai material itu.
+export function grafikLot(rows, settings) {
+  const lots = {};
+  for (const r of rows) if (r.jenis === 'lot') (lots[r.produk] ??= []).unshift(r);
+  return Object.fromEntries(Object.entries(lots).map(([produk, list]) => {
+    const dipakai = new Set(list.flatMap(r => r.bahan.filter(b => b.kg > 0).map(b => b.material)));
+    const urut = [...new Set([...Object.keys(settings.materials?.[produk] ?? {}), ...dipakai])].filter(m => dipakai.has(m));
+    return [produk, {
+      lots: list,
+      materials: Object.fromEntries(urut.map(m => {
+        const batas = settings.batasLot?.[produk]?.[m];
+        const kg = list.map(r => r.bahan.find(b => b.material === m)?.kg || null);
+        return [m, { batas, kg, status: kg.map(v => statusLot(v, batas)) }];
+      })),
+    }];
+  }));
+}

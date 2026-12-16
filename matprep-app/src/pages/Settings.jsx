@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Save, RotateCcw, CheckCircle, Info, Plus, Trash2, AlertTriangle, SlidersHorizontal, FlaskConical, Boxes } from 'lucide-react';
 import { db } from '../store/db';
 import { DEFAULT_SETTINGS, PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { getAllMaterials, calcGentani, fmtGentani } from '../lib/calc';
+import { getAllMaterials, calcGentani, fmtGentani, batasLotSalah } from '../lib/calc';
 import useStore from '../store/useStore';
 
 export default function Settings() {
@@ -21,6 +21,15 @@ export default function Settings() {
     (a, p) => a + Object.keys(settings.materials[p] ?? {}).filter(m => (settings.materials[p][m] ?? 0) > 0).length,
     0,
   );
+
+  const batasSalah = batasLotSalah(settings);
+
+  function setBatas(p, mat, ujung, nilai) {
+    setSettings(s => {
+      const milik = s.batasLot?.[p] ?? {};
+      return { ...s, batasLot: { ...s.batasLot, [p]: { ...milik, [mat]: { min: 0, max: 0, ...milik[mat], [ujung]: Math.max(0, parseFloat(nilai) || 0) } } } };
+    });
+  }
 
   function save() {
     db.saveSettings(settings);
@@ -103,7 +112,9 @@ export default function Settings() {
           const masihDipakai = PRODUCTS.some(p => p !== produk && s.materials[p]?.[material] !== undefined);
           const ukuranKarung = { ...s.ukuranKarung };
           if (!masihDipakai) delete ukuranKarung[material];
-          return { ...s, materials: { ...s.materials, [produk]: mats }, ukuranKarung };
+          const batas = { ...s.batasLot?.[produk] };
+          delete batas[material];
+          return { ...s, materials: { ...s.materials, [produk]: mats }, ukuranKarung, batasLot: { ...s.batasLot, [produk]: batas } };
         });
       },
     );
@@ -114,7 +125,7 @@ export default function Settings() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Pengaturan</h1>
-          <p className="page-sub">Rasio konversi, kebutuhan material, ukuran karung, gentani, dan batas stok.</p>
+          <p className="page-sub">Rasio konversi, kebutuhan material, ukuran karung, gentani, batas stok, dan batas pemakaian per lot.</p>
         </div>
         <span className="chip text-steel-dim">
           <SlidersHorizontal size={12} />{allMats.length} material · {materialAssignments} pemetaan
@@ -372,6 +383,52 @@ export default function Settings() {
           </div>
         </section>
 
+        <section className="tile tone-signal md:col-span-12">
+          <div className="tile-head">
+            <div>
+              <div className="tile-label">Batas Pemakaian per Lot</div>
+              <div className="mt-1.5 text-[11px] text-steel-faint">kg per tapping CASPER, dipakai grafik Pemakaian dari CASPER · isi 0 untuk tanpa batas</div>
+            </div>
+          </div>
+          <div className="tile-body">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {PRODUCTS.map(p => (
+                <div key={p} className="min-w-0">
+                  <div className="mb-2 grid grid-cols-[1fr_88px_88px] items-end gap-2 border-b border-white/[0.06] pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PRODUCT_TONES[p].color }} />
+                      <span className="font-display text-lg font-semibold text-paper">{p}</span>
+                    </div>
+                    <span className="text-right text-[10px] font-semibold text-steel-dim">Min</span>
+                    <span className="text-right text-[10px] font-semibold text-steel-dim">Maks</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {Object.keys(settings.materials[p] ?? {}).map(mat => {
+                      const salah = batasSalah.includes(`${mat} (${p})`);
+                      return (
+                        <div key={mat} className="grid grid-cols-[1fr_88px_88px] items-center gap-2">
+                          <span className={`truncate text-xs ${salah ? 'font-semibold text-danger' : 'text-steel'}`} title={mat}>{mat}</span>
+                          {[['min', 'minimum'], ['max', 'maksimum']].map(([ujung, nama]) => (
+                            <input
+                              key={ujung} type="number" min="0" step="any" className="form-control py-1.5 text-right text-xs"
+                              value={settings.batasLot?.[p]?.[mat]?.[ujung] ?? 0}
+                              aria-label={`Batas ${nama} ${mat} per lot ${p}`} aria-invalid={salah}
+                              onChange={e => setBatas(p, mat, ujung, e.target.value)}
+                            />
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-[10px] leading-relaxed text-steel-faint">
+              CASPER mengirim semua TR sebagai 2TR, jadi batas 1TR belum terpakai. Carbon dan Silicon dicatat per charge, jadi kg-nya bisa terkumpul di tapping pertama.
+            </p>
+          </div>
+        </section>
+
         <section className="tile tone-amber md:col-span-12">
           <div className="tile-head">
             <div>
@@ -452,8 +509,14 @@ export default function Settings() {
 
         <section className="tile tone-lichen md:col-span-12">
           <div className="tile-body">
+            {batasSalah.length > 0 && (
+              <div className="alert alert-danger !mb-4" role="alert">
+                <AlertTriangle size={16} className="shrink-0" />
+                <span>Belum bisa disimpan. Maks lebih kecil dari min di Batas Pemakaian per Lot: {batasSalah.join(', ')}.</span>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2.5">
-              <button className="btn btn-primary" onClick={save}><Save size={14} />Simpan Pengaturan</button>
+              <button className="btn btn-primary" onClick={save} disabled={batasSalah.length > 0}><Save size={14} />Simpan Pengaturan</button>
               <button className="btn btn-outline" onClick={reset}><RotateCcw size={14} />Reset ke Default</button>
             </div>
             {notif === 'success' && (

@@ -32,6 +32,19 @@ Header: `Authorization: Bearer <INGEST_API_KEY>`.
 - Tutup Shift mengisi pemakaian dari CASPER; operator tetap bisa mengubahnya.
 - Menghapus shift tidak menghapus catatan CASPER; catatannya kembali menunggu.
 
+## Grafik per lot dan batas pemakaian
+
+Kartu **Pemakaian dari CASPER** (Dashboard dan Tutup Shift) menampilkan grafik garis untuk satu produk dan satu material; tabel lama ada
+di tombol **Tabel**. Kode: `src/components/GrafikLot.jsx`, hitungannya `grafikLot` dan `statusLot` di `src/lib/calc.js`.
+
+- Satu titik = satu tapping = satu lot. Labelnya no. tapping dan tanggal produksi, karena no. tapping mulai lagi dari 1 tiap hari.
+  Ini bukan no. lot Moulding.
+- Isinya hanya lot di shift itu. Koreksi shift tertutup hanya ada di Tabel.
+- Lot yang tidak memakai material itu (0 kg) tidak punya titik dan tidak dinilai terhadap batas.
+- Batas min dan maks diatur per produk dan material di **Pengaturan → Batas Pemakaian per Lot**, tersimpan di `settings.batasLot`
+  (kg, 0 = tanpa batas). Nilai tepat di batas masih aman. Maks yang lebih kecil dari min tidak bisa disimpan.
+- Batas ini hanya menandai grafik; stok, bon, dan batas minimum stok tidak terpengaruh. **Reset ke Default** ikut menghapusnya.
+
 ## Stok Saat Ini dan Reset Data
 
 **Stok Saat Ini** (Buat Bon, hanya saat tidak ada shift *Open*) menyimpan hasil hitung fisik sebagai catatan *Closed* dengan
