@@ -58,7 +58,7 @@ Kartu **Pemakaian harian** di Dashboard (hitungannya `usageToday` di `src/lib/da
   Bon Closed tanpa catatan CASPER memakai lot rencananya. Tapping yang tidak punya catatan material tidak terhitung.
 - Tiap material satu batang mendatar, panjangnya kg hari ini pada skala yang sama, dibagi warna per produk. Pemakaian dari shift tanpa
   catatan CASPER tampil abu-abu ("Tanpa rincian produk").
-- kg/lot = kg hari ini ÷ lot produk yang memakai material itu. Klik material untuk grafik hariannya (7 atau 30 hari, ikut pilihan di atas).
+- kg/lot = kg hari ini ÷ lot produk yang memakai material itu. Dashboard dibuka pada rentang 1 Hari, tanpa grafik per hari. Pilih 7 atau 30 Hari untuk menampilkannya, lalu klik material.
 - Jumlah lot berasal dari `lotProduk` di `GET /api/data` (tanpa perubahan tabel).
 
 ## Stok Saat Ini dan Reset Data

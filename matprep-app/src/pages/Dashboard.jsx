@@ -416,18 +416,20 @@ function Trend({ daily, nama }) {
 
 const kg2 = n => fmtNum(Math.round(n * 100) / 100);
 
-// Produksi dan pemakaian hari ini per material; klik material untuk melihat riwayat hariannya di grafik.
-function HarianTile({ d, shifts }) {
+// Produksi dan pemakaian hari ini per material. riwayat (rentang 7 atau 30 hari): tambah grafik per hari, klik material untuk menggantinya.
+function HarianTile({ d, shifts, riwayat }) {
   const [pilih, setPilih] = useState(null); // null = semua material
   const { products, materials, lot, rencana, pcs, kg } = d.usageToday;
-  const material = materials.some(m => m.material === pilih) ? pilih : null;
+  const material = riwayat && materials.some(m => m.material === pilih) ? pilih : null;
   const nama = material ?? 'Semua material';
   const daily = material ? materialUsageDaily(shifts, material, todayStr(), d.daily.length) : d.daily;
   const maks = Math.max(1, ...materials.map(m => m.kg));
+  const Baris = riwayat ? 'button' : 'div';
+  const klik = m => (riwayat ? { type: 'button', 'aria-pressed': material === m, onClick: () => setPilih(m) } : {});
   return (
     <section className="tile tone-blue md:col-span-12">
       <TileHead label="Pemakaian harian" meta={`Hari ini ${formatDate(todayStr())} · produksi dan kg per material`} />
-      <div className="tile-body grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-2">
+      <div className={`tile-body grid grid-cols-1 gap-x-6 gap-y-5 ${riwayat ? 'xl:grid-cols-2' : ''}`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className="text-xs font-semibold text-steel">Produksi hari ini</h3>
@@ -451,8 +453,12 @@ function HarianTile({ d, shifts }) {
               ))}
             </ul>
           )}
-          <h3 className="mb-1 mt-5 text-xs font-semibold text-steel">{nama}, kg per hari · {daily.length} hari terakhir</h3>
-          <Trend key={nama} daily={daily} nama={nama} />
+          {riwayat && (
+            <>
+              <h3 className="mb-1 mt-5 text-xs font-semibold text-steel">{nama}, kg per hari · {daily.length} hari terakhir</h3>
+              <Trend key={nama} daily={daily} nama={nama} />
+            </>
+          )}
         </div>
 
         <div className="min-w-0">
@@ -462,10 +468,9 @@ function HarianTile({ d, shifts }) {
             <>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h3 className="text-xs font-semibold text-steel">Pemakaian hari ini per material</h3>
-                <button type="button" aria-pressed={material === null} onClick={() => setPilih(null)}
-                  className={`text-xs font-semibold tabular-nums transition-colors hover:text-signal ${material === null ? 'text-signal' : 'text-paper'}`}>
+                <Baris {...klik(null)} className={`text-xs font-semibold tabular-nums ${riwayat ? 'transition-colors hover:text-signal' : ''} ${riwayat && material === null ? 'text-signal' : 'text-paper'}`}>
                   Semua material {kg2(kg)} kg
-                </button>
+                </Baris>
               </div>
               <ul className="m-0 list-none p-0">
                 {materials.map((m, i) => {
@@ -476,9 +481,9 @@ function HarianTile({ d, shifts }) {
                   if (lain > 0.005) bagian.push({ nama: 'Tanpa rincian produk', kg: lain, warna: C.dim });
                   return (
                     <li key={m.material} className="border-t border-white/[0.05]">
-                      <button type="button" aria-pressed={aktif} onClick={() => setPilih(m.material)}
-                        className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:py-1.5 text-left transition-colors hover:bg-white/[0.04] sm:grid-cols-[136px_minmax(0,1fr)_64px] ${aktif ? 'bg-white/[0.06]' : ''}`}>
-                        <span className={`truncate text-xs font-semibold group-hover:text-signal ${aktif ? 'text-signal' : 'text-paper'}`} title={m.material}>{m.material}</span>
+                      <Baris {...klik(m.material)}
+                        className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:py-1.5 text-left sm:grid-cols-[136px_minmax(0,1fr)_64px] ${riwayat ? 'transition-colors hover:bg-white/[0.04]' : ''} ${aktif ? 'bg-white/[0.06]' : ''}`}>
+                        <span className={`truncate text-xs font-semibold ${riwayat ? 'group-hover:text-signal' : ''} ${aktif ? 'text-signal' : 'text-paper'}`} title={m.material}>{m.material}</span>
                         <span className="order-last col-span-2 block min-w-0 sm:order-none sm:col-span-1">
                           <span className="anim-grow flex h-3 gap-0.5 overflow-hidden rounded-r-[4px]" style={{ ...stagger(i), width: pctOf(m.kg, maks), minWidth: 3 }} aria-hidden="true">
                             {bagian.map(x => <i key={x.nama} style={{ flex: x.kg, backgroundColor: x.warna }} title={`${x.nama} ${kg2(x.kg)} kg`} />)}
@@ -488,13 +493,13 @@ function HarianTile({ d, shifts }) {
                           </span>
                         </span>
                         <span className="text-right text-xs font-semibold tabular-nums text-paper">{kg2(m.kg)}<span className="ml-0.5 text-[10px] font-medium text-steel-faint">kg</span></span>
-                      </button>
+                      </Baris>
                     </li>
                   );
                 })}
               </ul>
               <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
-                Warna batang = produk, sama dengan kartu produksi. Klik material untuk melihat grafik hariannya. kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
+                Warna batang = produk, sama dengan kartu produksi. {riwayat ? 'Klik material untuk melihat grafik hariannya.' : 'Pilih 7 atau 30 Hari di atas untuk grafik per hari.'} kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
               </p>
             </>
           )}
@@ -507,7 +512,7 @@ function HarianTile({ d, shifts }) {
 export default function Dashboard() {
   const navigate = useStore(s => s.navigate);
   const setCurrentBonId = useStore(s => s.setCurrentBonId);
-  const [period, setPeriod] = useState(7);
+  const [period, setPeriod] = useState(1);
   const [showAllStock, setShowAllStock] = useState(false);
   const [segar, setSegar] = useState({ n: 0, sibuk: false, gagal: false }); // n: versi data, naik tiap Segarkan
 
@@ -605,7 +610,7 @@ export default function Dashboard() {
 
         <div className="cast grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-white/[0.08] bg-white/[0.08] lg:grid-cols-4">
           <Kpi label="Pemakaian" value={kpis.usage.value} unit="kg" foot={<Delta value={kpis.usage.delta} label={periodLabel} />}>
-            <Spark values={d.daily.map(x => x.total)} />
+            {period > 1 ? <Spark values={d.daily.map(x => x.total)} /> : <div className="h-[26px]" />}
           </Kpi>
           <Kpi label="Bon" value={kpis.bon.value} foot={`${kpis.bon.closed} closed · ${kpis.bon.open} open`}>
             <Mix parts={[{ key: 'Closed', value: kpis.bon.closed, color: C.dim }, { key: 'Open', value: kpis.bon.open, color: C.paper }]} />
@@ -670,7 +675,7 @@ export default function Dashboard() {
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
-          {hasData && <HarianTile d={d} shifts={shifts} />}
+          {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} />}
 
           {activeShift && <CatatanLot key={`${activeShift.id}-${segar.n}`} shiftId={activeShift.id} />}
 
