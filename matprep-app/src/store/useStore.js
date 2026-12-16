@@ -6,9 +6,18 @@ const getSidebarCollapsed = () => { try { return JSON.parse(localStorage.getItem
 // Always dark
 document.documentElement.classList.add('dark');
 
-const useStore = create((set) => ({
+const useStore = create((set, get) => ({
   page: 'dashboard',
+  belumSimpan: false, // diisi halaman Pengaturan
   navigate: (page) => {
+    if (get().belumSimpan && page !== get().page) {
+      set({ sidebarMobileOpen: false });
+      get().showModal('Perubahan belum disimpan', 'Perubahan di Pengaturan akan hilang bila pindah halaman sekarang. Tekan Batal, lalu Simpan Pengaturan untuk menyimpannya. Tetap pindah?', () => {
+        set({ belumSimpan: false });
+        get().navigate(page);
+      });
+      return;
+    }
     set({ page, sidebarMobileOpen: false });
     if (typeof window !== 'undefined') window.scrollTo(0, 0);
   },

@@ -71,7 +71,13 @@ export const db = {
   },
 
   getSettings() { return deepCopy(settings ?? DEFAULT_SETTINGS); },
-  saveSettings(s) { settings = deepCopy(s); persist('PUT', 'settings', settings); },
+  // Selesai setelah server menjawab; gagal = melempar, supaya layar tidak mengaku tersimpan (alert() tidak tampil di iframe CASPER).
+  saveSettings(s) {
+    const baru = deepCopy(s);
+    const kirim = queue.then(() => call('PUT', 'settings', baru)).then(() => { settings = baru; });
+    queue = kirim.catch(() => {});
+    return kirim;
+  },
 
   // Ambil ulang dari server (catatan CASPER baru); penulisan yang masih antre diselesaikan dulu.
   async refresh() { await queue; await muat(); },

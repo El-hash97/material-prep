@@ -45,6 +45,8 @@ di tombol **Tabel**. Kode: `src/components/GrafikLot.jsx`, hitungannya `grafikLo
 - Lot yang tidak memakai material itu (0 kg) tidak punya titik dan tidak dinilai terhadap batas.
 - Batas min dan maks diatur per produk dan material di **Pengaturan → Batas Pemakaian per Lot**, tersimpan di `settings.batasLot`
   (kg, 0 = tanpa batas). Nilai tepat di batas masih aman. Maks yang lebih kecil dari min tidak bisa disimpan.
+- Batas baru berlaku setelah **Simpan Pengaturan**. Tombolnya menempel di bawah layar, pindah menu dengan perubahan yang belum disimpan
+  ditanya dulu, dan tulisan "berhasil disimpan" baru muncul setelah server menjawab.
 - Batas ini hanya menandai grafik; stok, bon, dan batas minimum stok tidak terpengaruh. **Reset ke Default** ikut menghapusnya.
 
 ## Stok Saat Ini dan Reset Data

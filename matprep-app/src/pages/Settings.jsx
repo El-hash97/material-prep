@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Save, RotateCcw, CheckCircle, Info, Plus, Trash2, AlertTriangle, SlidersHorizontal, FlaskConical, Boxes } from 'lucide-react';
 import { db } from '../store/db';
 import { DEFAULT_SETTINGS, PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
@@ -8,7 +8,8 @@ import useStore from '../store/useStore';
 export default function Settings() {
   const { showModal, resetPlanForm } = useStore();
   const [settings, setSettings] = useState(() => db.getSettings());
-  const [notif, setNotif] = useState('');
+  const [tersimpan, setTersimpan] = useState(settings); // isi terakhir yang ada di server
+  const [notif, setNotif] = useState(''); // '' | 'sibuk' | 'success' | 'info' | pesan galat
   const [draft, setDraft] = useState({ nama: '', produks: ['2TR'], ukuran: 25 });
   const [formErr, setFormErr] = useState('');
   const [pin, setPin] = useState('');
@@ -23,6 +24,19 @@ export default function Settings() {
   );
 
   const batasSalah = batasLotSalah(settings);
+  const kotor = JSON.stringify(settings) !== JSON.stringify(tersimpan);
+
+  // Pindah menu atau menutup halaman saat masih ada perubahan: tanya dulu (navigate di useStore, beforeunload di browser).
+  useEffect(() => {
+    if (!kotor) return;
+    const tahan = e => e.preventDefault();
+    useStore.setState({ belumSimpan: true });
+    window.addEventListener('beforeunload', tahan);
+    return () => {
+      useStore.setState({ belumSimpan: false });
+      window.removeEventListener('beforeunload', tahan);
+    };
+  }, [kotor]);
 
   function setBatas(p, mat, ujung, nilai) {
     setSettings(s => {
@@ -31,21 +45,28 @@ export default function Settings() {
     });
   }
 
-  function save() {
-    db.saveSettings(settings);
-    setNotif('success');
-    setTimeout(() => setNotif(''), 3000);
+  async function simpan(isi, berhasil) {
+    setNotif('sibuk');
+    try {
+      await db.saveSettings(isi);
+      setTersimpan(isi);
+      setNotif(berhasil);
+      setTimeout(() => setNotif(n => (n === berhasil ? '' : n)), 4000);
+    } catch (err) {
+      console.error(err);
+      setNotif(err.status === 401
+        ? 'Belum tersimpan: sesi MatPrep berakhir. Catat angkanya, muat ulang halaman, masuk, lalu isi lagi.'
+        : 'Belum tersimpan: server tidak menjawab. Periksa koneksi, lalu tekan Simpan Pengaturan lagi.');
+    }
   }
 
   function reset() {
     showModal('Reset Pengaturan', 'Reset semua pengaturan ke nilai default? Nilai yang sudah diubah akan hilang.', () => {
       const def = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-      db.saveSettings(def);
       setSettings(def);
       setDraft({ nama: '', produks: ['2TR'], ukuran: 25 });
       setFormErr('');
-      setNotif('info');
-      setTimeout(() => setNotif(''), 3000);
+      simpan(def, 'info');
     });
   }
 
@@ -507,36 +528,6 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="tile tone-lichen md:col-span-12">
-          <div className="tile-body">
-            {batasSalah.length > 0 && (
-              <div className="alert alert-danger !mb-4" role="alert">
-                <AlertTriangle size={16} className="shrink-0" />
-                <span>Belum bisa disimpan. Maks lebih kecil dari min di Batas Pemakaian per Lot: {batasSalah.join(', ')}.</span>
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2.5">
-              <button className="btn btn-primary" onClick={save} disabled={batasSalah.length > 0}><Save size={14} />Simpan Pengaturan</button>
-              <button className="btn btn-outline" onClick={reset}><RotateCcw size={14} />Reset ke Default</button>
-            </div>
-            {notif === 'success' && (
-              <div className="alert alert-success mt-4 !mb-0">
-                <CheckCircle size={16} className="shrink-0" />
-                <span>Pengaturan berhasil disimpan.</span>
-              </div>
-            )}
-            {notif === 'info' && (
-              <div className="alert alert-info mt-4 !mb-0">
-                <Info size={16} className="shrink-0" />
-                <span>Pengaturan direset ke nilai default.</span>
-              </div>
-            )}
-            <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
-              Perubahan disimpan di perangkat ini. Material baru ditambahkan dengan kebutuhan 0 kg/lot besar — isi nilainya lalu simpan.
-            </p>
-          </div>
-        </section>
-
         <form className="tile tone-signal md:col-span-12" onSubmit={resetData} aria-labelledby="reset-title">
           <div className="tile-head">
             <div>
@@ -568,6 +559,26 @@ export default function Settings() {
             </p>
           </div>
         </form>
+      </div>
+
+      {/* Menempel di bawah layar: tombol simpan selalu terlihat dari bagian mana pun. */}
+      <div className={`sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[5px] border bg-iron-850 p-3 shadow-2xl ${kotor ? 'border-signal/60' : 'border-white/[0.12]'}`}>
+        <p className="flex min-w-[200px] flex-1 items-start gap-2 text-xs leading-relaxed" role="status">
+          {batasSalah.length > 0 ? (
+            <><AlertTriangle size={15} className="mt-px shrink-0 text-danger" /><span className="text-danger">Belum bisa disimpan. Maks lebih kecil dari min di Batas Pemakaian per Lot: {batasSalah.join(', ')}.</span></>
+          ) : notif === 'sibuk' ? <span className="text-steel">Menyimpan…</span>
+            : notif && notif !== 'success' && notif !== 'info' ? (
+              <><AlertTriangle size={15} className="mt-px shrink-0 text-danger" /><span className="text-danger">{notif}</span></>
+            ) : kotor ? (
+              <><Info size={15} className="mt-px shrink-0 text-signal" /><span className="font-semibold text-paper">Ada perubahan yang belum disimpan.</span></>
+            ) : notif ? (
+              <><CheckCircle size={15} className="mt-px shrink-0 text-success" /><span className="text-success">{notif === 'info' ? 'Pengaturan direset ke nilai default.' : 'Pengaturan berhasil disimpan.'}</span></>
+            ) : <span className="text-steel-faint">Semua perubahan sudah tersimpan. Pengaturan berlaku untuk semua pengguna.</span>}
+        </p>
+        <div className="flex flex-wrap gap-2.5">
+          <button className="btn btn-outline" onClick={reset}><RotateCcw size={14} />Reset ke Default</button>
+          <button className="btn btn-primary" onClick={() => simpan(settings, 'success')} disabled={!kotor || batasSalah.length > 0 || notif === 'sibuk'}><Save size={14} />Simpan Pengaturan</button>
+        </div>
       </div>
     </div>
   );
