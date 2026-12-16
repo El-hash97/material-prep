@@ -52,10 +52,9 @@ export function buildStory(shift, settings) {
   const karung = lines.reduce((a, l) => a + karungOf(effBonFinal(l), l.ukuranKarung), 0);
   const deltaKarung = karung - lines.reduce((a, l) => a + karungOf(l.bonFinal, l.ukuranKarung), 0);
 
-  // Babak 7: pemakaian ½ shift bila tercatat; selain itu contoh 1 lot besar produk aktif pertama.
-  const tengah = src.pemakaianTengah && Object.keys(src.pemakaianTengah).length ? src.pemakaianTengah : null;
+  // Babak 7: contoh 1 lot besar produk aktif pertama.
   const contohProduk = aktif[0]?.p ?? PRODUCTS[0];
-  const input = tengah ?? Object.fromEntries(
+  const input = Object.fromEntries(
     Object.entries(settings.materials?.[contohProduk] ?? {}).filter(([m]) => lines.some(l => l.material === m)));
 
   const filled = lines.map(l => (l.sisaStok ?? 0) + effBonFinal(l));
@@ -88,7 +87,7 @@ export function buildStory(shift, settings) {
     pakai: [`Produksi ${aktif.map(x => x.p).join(' · ') || '—'}`, 'Material masuk ke tungku'],
     input: [
       top(Object.entries(input), 3).map(([m, v]) => `${m} ${kg(v)}`).join(' · ') || '—',
-      tengah ? 'Dari pemakaian ½ shift tercatat' : `Contoh: 1 lot besar ${contohProduk}`,
+      `Contoh: 1 lot besar ${contohProduk}`,
     ],
     stok: [`Stok di meja ${kg(stokFull)} → ${kg(Math.max(0, stokFull - inputKg))}`, 'Diperbarui dari aplikasi produksi'],
     tutup: src.status === 'Closed'

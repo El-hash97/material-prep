@@ -17,7 +17,7 @@ export const deltaPct = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 :
 
 const SEVERITY = { crit: 0, warn: 1, ok: 2, unset: 3 };
 
-// Stok per material: shift Open = sisa + bon − pemakaian (catatan CASPER; tanpa catatan: input setengah shift); tanpa shift Open = sisa akhir shift
+// Stok per material: shift Open = sisa + bon − pemakaian (catatan CASPER); tanpa shift Open = sisa akhir shift
 // Closed terakhir. Status & "cukup untuk" dari stok sekarang. Proyeksi akhir shift (stok − kebutuhan tepat)
 // hanya informasi: bon dihitung pas kebutuhan, jadi proyeksi hampir selalu di bawah minimum.
 // "Cukup untuk" = stok sekarang ÷ kebutuhan material per lot besar (kgPerLot, mix plan shift aktif/terakhir).
@@ -48,16 +48,11 @@ export function stockRows(shifts, settings) {
 
   const rows = mats.map(material => {
     const line = lineOf(material);
-    // Pemakaian setengah shift (bila dicatat) sudah keluar dari meja, dan paruh kedua diproyeksi
-    // dengan laju yang sama (sama dengan tengahShift di Buat Bon). Belum dicatat: sisa = kebutuhan rencana.
-    const tengah = open?.pemakaianTengah?.[material];
-    const dicatat = typeof tengah === 'number' && tengah >= 0;
-    // Catatan CASPER terukur per tapping, jadi mengalahkan input setengah shift. Sisa kebutuhan = rencana − yang sudah terpakai.
+    // Catatan CASPER terukur per tapping. Sisa kebutuhan = rencana − yang sudah terpakai.
     const kgLot = lotKg(open, material);
-    const pakai = kgLot ?? (dicatat ? tengah : 0);
     const tersedia = line ? line.sisaStok + effBonFinal(line) : sisaClosed(material);
-    const stok = line ? Math.max(0, tersedia - pakai) : tersedia;
-    const kebutuhan = kgLot !== null ? Math.max(0, line?.totalTepat - kgLot) : dicatat ? tengah : line?.totalTepat;
+    const stok = line ? Math.max(0, tersedia - (kgLot ?? 0)) : tersedia;
+    const kebutuhan = kgLot !== null ? Math.max(0, line?.totalTepat - kgLot) : line?.totalTepat;
     const akhir = line ? stok - kebutuhan : stok;
     const min = settings.stokMinimum?.[material] ?? 0;
     const perLot = kgPerLot(material, settings, mix);
@@ -81,7 +76,7 @@ export function stockRows(shifts, settings) {
     || (a.min > 0 && b.min > 0 ? a.stok / a.min - b.stok / b.min : 0));
 }
 
-// Ringkasan input planning satu shift: lot kecil → lot besar → pcs per produk, total bon, progres ½ shift.
+// Ringkasan input planning satu shift: lot kecil → lot besar → pcs per produk, total bon.
 export function planSummary(shift, settings) {
   if (!shift) return null;
   const pcsPer = { ...DEFAULT_SETTINGS.pcsPerLotKecil, ...settings.pcsPerLotKecil };
@@ -91,7 +86,6 @@ export function planSummary(shift, settings) {
   });
   const sum = k => products.reduce((a, x) => a + x[k], 0);
   const bonLines = shift.bonLines ?? [];
-  const tengah = shift.pemakaianTengah ?? null;
   return {
     id: shift.id, tanggal: shift.tanggal, shift: shift.shift, waktu: shift.waktu, status: shift.status,
     products,
@@ -99,7 +93,6 @@ export function planSummary(shift, settings) {
     bonKg: bonLines.reduce((a, l) => a + effBonFinal(l), 0),
     karung: bonLines.reduce((a, l) => a + karungOf(effBonFinal(l), l.ukuranKarung), 0),
     materials: bonLines.filter(l => effBonFinal(l) > 0).length,
-    tengah: tengah ? { at: shift.pemakaianTengahAt ?? null, dicatat: Object.keys(tengah).length, total: bonLines.length } : null,
   };
 }
 

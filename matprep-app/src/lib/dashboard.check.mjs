@@ -5,15 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ cacheDir: 'node_modules/.vite-cek', server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { buildDashboard, addDays, deltaPct, planSummary, bonToday, kgPerLot, materialUsageDaily } = await vite.ssrLoadModule('/src/lib/dashboard.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
-const { karungOf, karungKeMinimum, tengahShift, gentaniUsage, buildBonLines, statusLot, batasLotSalah, grafikLot } = await vite.ssrLoadModule('/src/lib/calc.js');
-
-// Pemakaian setengah shift: tersedia = sisa 20 + bon 100 = 120, rencana 100
-const tl = { sisaStok: 20, bonFinal: 100, bonFinalOverride: null, totalTepat: 100 };
-assert.deepEqual(tengahShift(tl, null), { tersedia: 120, stokSekarang: 120, proyeksi: null, kurang: 0, status: null });
-assert.equal(tengahShift(tl, 40).status, 'ok');          // proyeksi 80 ≤ rencana
-assert.equal(tengahShift(tl, 55).status, 'diatas');      // proyeksi 110 > rencana, ≤ 120
-assert.deepEqual(tengahShift(tl, 70), { tersedia: 120, stokSekarang: 50, proyeksi: 140, kurang: 20, status: 'habis' });
-assert.equal(tengahShift(tl, 200).stokSekarang, 0);
+const { karungOf, karungKeMinimum, gentaniUsage, buildBonLines, statusLot, batasLotSalah, grafikLot } = await vite.ssrLoadModule('/src/lib/calc.js');
 
 // Batas pemakaian per lot: nilai tepat di batas masih aman, 0 = tanpa batas, lot tanpa material tidak dinilai
 assert.deepEqual([39, 40, 50, 51, 0, null].map(kg => statusLot(kg, { min: 40, max: 50 })), ['bawah', null, null, 'atas', null, null]);
@@ -134,12 +126,6 @@ assert.equal(lmc.akhir, 70);
 assert.equal(lmc.status, 'ok');
 assert.equal(lmc.cover, 220 / 90); // shift Open tanpa lot besar → rata-rata LMC 90 kg/lot
 
-// Pemakaian setengah shift mengurangi stok di meja: 220 − 80 = 140; paruh kedua dengan laju sama → akhir 140 − 80 = 60.
-const openTengah = { ...open, pemakaianTengah: { LMC: 80 } };
-const lmcT = buildDashboard([openTengah, ...shifts], settings, 7, today).stock.find(r => r.material === 'LMC');
-assert.equal(lmcT.stok, 140);
-assert.equal(lmcT.akhir, 60);
-
 // Ringkasan planning: 2TR 6 lot kecil × 15 pcs = 90 pcs; bon 50 kg / 25 kg = 2 karung + 1000 kg / 1000 = 1.
 const planShift = {
   id: 'p1', tanggal: today, shift: 'Red', waktu: 'Day', status: 'Open',
@@ -149,7 +135,6 @@ const planShift = {
     { material: 'LMC', bonFinal: 0, bonFinalOverride: 1000, ukuranKarung: 1000 },
     { material: 'Sn', bonFinal: 0, bonFinalOverride: null, ukuranKarung: 50 },
   ],
-  pemakaianTengah: { LMC: 400 }, pemakaianTengahAt: '2026-11-18T05:00:00.000Z',
 };
 const plan = planSummary(planShift, { ...settings, pcsPerLotKecil: { '2TR': 15, KAI: 120 } });
 assert.deepEqual(plan.products.find(x => x.p === '2TR'), { p: '2TR', lotKecil: 6, lotBesar: 2, pcs: 90 });
@@ -157,7 +142,6 @@ assert.deepEqual(plan.total, { lotKecil: 9, lotBesar: 3, pcs: 450 });
 assert.equal(plan.bonKg, 1050);
 assert.equal(plan.karung, 3);
 assert.equal(plan.materials, 2);
-assert.deepEqual(plan.tengah, { at: '2026-11-18T05:00:00.000Z', dicatat: 1, total: 3 });
 assert.equal(planSummary(null, settings), null);
 assert.equal(buildDashboard([planShift, ...shifts], settings, 7, today).plan.id, 'p1');
 
@@ -179,14 +163,14 @@ assert.deepEqual(bt.materials[0].parts, [{ bon: 0, kg: 125, karung: 5 }, { bon: 
 assert.deepEqual([bt.kg, bt.karung], [235, 9]);
 assert.deepEqual(bonToday([], today), { bons: [], materials: [], kg: 0, karung: 0 });
 
-// Catatan CASPER: stok = sisa 20 + bon 200 − terpakai 60; mengalahkan input setengah shift; skala batang tetap dari yang tersedia
+// Catatan CASPER: stok = sisa 20 + bon 200 − terpakai 60; skala batang tetap dari yang tersedia
 const denganLot = (lot, o = {}) => ({
-  id: 'L', tanggal: today, shift: 'Red', status: 'Open', lotBesarMap: { '2TR': 2 }, lotKecilMap: { '2TR': 6 }, pemakaianTengah: { LMC: 10 },
+  id: 'L', tanggal: today, shift: 'Red', status: 'Open', lotBesarMap: { '2TR': 2 }, lotKecilMap: { '2TR': 6 },
   bonLines: [line('LMC', { sisaStok: 20, bonFinal: 200, totalTepat: 200 })], lot, ...o,
 });
 const lotLmc = [{ shiftId: 'L', produk: '2TR', material: 'LMC', kg: 60, lot: 0.5 }];
 const barisLmc = lot => buildDashboard([denganLot(lot)], settings, 7, today).stock.find(r => r.material === 'LMC');
-assert.equal(barisLmc(undefined).stok, 210);
+assert.equal(barisLmc(undefined).stok, 220);
 const bl = barisLmc(lotLmc);
 assert.deepEqual([bl.tersedia, bl.terpakai, bl.stok, bl.akhir, bl.over], [220, 60, 160, 20, false]); // sisa kebutuhan 200 − 60 = 140
 assert.equal(buildDashboard([denganLot(lotLmc)], settings, 7, today).kpis.usage.value, 60);
@@ -219,14 +203,13 @@ assert.equal(beatAt(35.99).index, 8);
 assert.deepEqual(beatAt(36), { index: 0, local: 0 }); // berulang
 assert.equal(beatAt(-1).index, 8);
 
-const storySettings = { ...DEFAULT_SETTINGS, stokMinimum: { Inocarb: 100 } };
+const storySettings = { ...DEFAULT_SETTINGS, materials: { ...DEFAULT_SETTINGS.materials, '2TR': { LMC: 120, Inocarb: 10 } }, stokMinimum: { Inocarb: 100 } };
 const sOpen = {
   shift: 'White', status: 'Open', lotKecilMap: { '2TR': 6 }, lotBesarMap: { '2TR': 2 },
   bonLines: [
     { material: 'LMC', sisaStok: 20, bonFinal: 200, bonFinalOverride: 250, ukuranKarung: 25, totalTepat: 200 },
     { material: 'Inocarb', sisaStok: 0, bonFinal: 50, bonFinalOverride: null, ukuranKarung: 25, totalTepat: 30 },
   ],
-  pemakaianTengah: { LMC: 120, Inocarb: 10 },
 };
 const st = buildStory(sOpen, storySettings);
 assert.equal(st.contoh, false);
@@ -238,7 +221,7 @@ assert.deepEqual(st.scene.screen.saran.map(x => [x.material, x.karung]), [['LMC'
 assert.deepEqual(st.scene.screen.bon, { kg: 300, karung: 12, materials: 2, delta: 2 });
 assert.deepEqual(st.beats[2].lines, ['Bon 300 kg · 12 karung · 2 material', '+2 karung disesuaikan operator']);
 assert.equal(st.beats[0].lines[1], '2 lot besar · 90 pcs');
-assert.deepEqual(st.beats[6].lines, ['LMC 120 kg · Inocarb 10 kg', 'Dari pemakaian ½ shift tercatat']);
+assert.deepEqual(st.beats[6].lines, ['LMC 120 kg · Inocarb 10 kg', 'Contoh: 1 lot besar 2TR']);
 assert.equal(st.beats[7].lines[0], 'Stok di meja 320 kg → 190 kg');
 assert.equal(st.beats[8].lines[0], 'Shift White · proyeksi sisa 90 kg'); // (270−200) + (50−30)
 assert.ok(st.beats[6].target && st.beats[7].target && !st.beats[0].target);
@@ -246,9 +229,7 @@ const lmcBar = st.scene.bars.find(b => b.material === 'LMC');
 assert.ok(lmcBar.before < lmcBar.full && lmcBar.after < lmcBar.full);
 assert.equal(st.scene.bars.find(b => b.material === 'Inocarb').low, true); // 40 < min 100
 
-// Tanpa ½ shift: contoh 1 lot besar produk aktif pertama; tanpa shift: data contoh.
-const st2 = buildStory({ ...sOpen, pemakaianTengah: undefined }, storySettings);
-assert.equal(st2.beats[6].lines[1], 'Contoh: 1 lot besar 2TR');
+// Tanpa shift: data contoh.
 const st3 = buildStory(null, DEFAULT_SETTINGS);
 assert.equal(st3.contoh, true);
 assert.ok(st3.scene.karung > 0 && st3.beats.every(b => b.lines.length > 0));

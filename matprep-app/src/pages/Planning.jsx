@@ -7,7 +7,6 @@ import { stockRows } from '../lib/dashboard';
 import { printBon } from '../lib/print';
 import MaterialIcon from '../components/MaterialIcon';
 import { lazy, Suspense, useState } from 'react';
-import PemakaianTengah from '../components/PemakaianTengah';
 import StokSaatIni from '../components/StokSaatIni';
 import { Skel } from '../components/LoadState';
 const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
@@ -141,9 +140,7 @@ export default function Planning() {
       )}
 
       <div className="bento">
-        {openShift
-          ? <PemakaianTengah key={openShift.id} shift={openShift} />
-          : <StokSaatIni key={lastClosed?.id} settings={settings} terakhir={lastClosed} sisa={prevSisaMap} onSimpan={() => setCalculatedBon([], {})} />}
+        {!openShift && <StokSaatIni key={lastClosed?.id} settings={settings} terakhir={lastClosed} sisa={prevSisaMap} onSimpan={() => setCalculatedBon([], {})} />}
 
         <section className="tile tone-lichen md:col-span-4">
           <div className="tile-head">

@@ -6,7 +6,7 @@ import {
 import { Bar } from 'react-chartjs-2';
 import {
   Plus, ArrowRight, ChevronRight, ChevronDown, ChevronUp, Database,
-  TriangleAlert, CircleAlert, CircleCheck, CircleDashed, Timer, RefreshCw,
+  TriangleAlert, CircleAlert, CircleCheck, CircleDashed, RefreshCw,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { db } from '../store/db';
@@ -177,9 +177,8 @@ function StockRow({ r, i }) {
   );
 }
 
-// Detail input planning shift aktif (atau shift terakhir): lot kecil → lot besar → pcs, total bon, progres ½ shift.
+// Detail input planning shift aktif (atau shift terakhir): lot kecil → lot besar → pcs, total bon.
 function PlanTile({ plan, navigate }) {
-  const jam = iso => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
   const open = plan.status === 'Open';
   return (
     <section className="tile tone-amber md:col-span-12">
@@ -214,19 +213,6 @@ function PlanTile({ plan, navigate }) {
             <dd className="readout mt-1.5 text-lg">{fmtNum(plan.bonKg)}<span className="ml-1 text-[11px] font-medium text-steel-faint">kg</span></dd>
             <dd className="text-[11px] tabular-nums text-steel-faint">{fmtNum(plan.karung)} karung · {plan.materials} material</dd>
           </div>
-          {open && (
-            <div className="well flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-              <span className="inline-flex items-center gap-2 text-[11px] text-steel">
-                <Timer size={13} className="shrink-0 text-steel-dim" />
-                {plan.tengah
-                  ? <>½ shift dicatat{plan.tengah.at ? ` ${jam(plan.tengah.at)}` : ''} · {plan.tengah.dicatat}/{plan.tengah.total} material</>
-                  : 'Pemakaian ½ shift belum dicatat'}
-              </span>
-              <button className="btn btn-outline btn-xs" onClick={() => navigate('planning')}>
-                {plan.tengah ? 'Perbarui' : 'Isi sekarang'}<ChevronRight size={12} />
-              </button>
-            </div>
-          )}
         </dl>
       </div>
     </section>
