@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Chart, BarElement, CategoryScale, LinearScale, Tooltip,
   LineController, LineElement, PointElement,
@@ -15,11 +15,8 @@ import { formatDate, fmtNum, todayStr, isOpname, namaLot } from '../lib/calc';
 import { buildDashboard, materialUsageDaily } from '../lib/dashboard';
 import { buildStory } from '../lib/story';
 import StoryLoop from '../components/StoryLoop';
-import { Skel } from '../components/LoadState';
 import MaterialIcon from '../components/MaterialIcon';
 import CatatanLot from '../components/CatatanLot';
-
-const MejaInokulasi3D = lazy(() => import('../components/MejaInokulasi3D'));
 
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip, LineController, LineElement, PointElement);
 Chart.defaults.font.family = 'Plus Jakarta Sans, sans-serif';
@@ -512,10 +509,6 @@ export default function Dashboard() {
   const lastClosed = db.getLastClosed();
   const story = buildStory(activeShift ?? shifts.find(s => !isOpname(s)) ?? null, settings);
 
-  // 3D: stok dan skala yang sama dengan daftar stok (shift Open: sudah dikurangi pemakaian)
-  const stockLines = d.stock.map(r => ({ material: r.material, totalTepat: 0, bonFinal: 0, bonFinalOverride: null, sisaStok: r.stok }));
-  const stockCap = Object.fromEntries(d.stock.map(r => [r.material, r.cap]));
-
   const menunggu = new Map();
   for (const r of db.getLotMenunggu()) menunggu.set(r.material, (menunggu.get(r.material) ?? 0) + r.kg);
 
@@ -664,18 +657,6 @@ export default function Dashboard() {
           {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} />}
 
           {activeShift && <CatatanLot key={`${activeShift.id}-${segar.n}`} shiftId={activeShift.id} />}
-
-          <section className="tile tone-patina md:col-span-12">
-            <TileHead
-              label="Meja inokulasi"
-              meta={activeShift ? `3D interaktif · shift ${activeShift.shift} · stok sekarang per kompartemen` : '3D interaktif · sisa akhir shift terakhir per kompartemen'}
-            />
-            <div className="tile-body">
-              <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Memuat meja inokulasi 3D…</span><Skel className="h-[420px] w-full md:h-[500px]" /></div>}>
-                <MejaInokulasi3D lines={stockLines} stokMinimum={settings.stokMinimum} kapasitas={stockCap} mode="pre" />
-              </Suspense>
-            </div>
-          </section>
 
           <section className="tile tone-blue md:col-span-7">
             <TileHead label="Pemakaian vs gentani" meta={`% dari batas · ┃ ${ambang}% waspada · ┃ 100% batas`} />

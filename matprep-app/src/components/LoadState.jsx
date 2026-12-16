@@ -70,7 +70,6 @@ export function DashboardSkeleton() {
                       <Line h="h-[17px]" className="h-2.5 w-28" />
                     </div>
                   ))}
-                  <Skel className="h-[92px] w-full sm:col-span-2" />
                 </div>
               </div>
             </section>
@@ -98,11 +97,6 @@ export function DashboardSkeleton() {
                 <Skel className="aspect-[4/3] w-full" />
                 <div className="flex items-center gap-2"><Skel className="h-8 w-8" /><Skel className="h-1 flex-1" /></div>
               </div>
-            </section>
-
-            <section className="tile tone-patina md:col-span-12">
-              <HeadSkel meta="w-80" />
-              <div className="tile-body"><Skel className="h-[420px] w-full md:h-[500px]" /></div>
             </section>
 
             <section className="tile tone-blue md:col-span-7">
