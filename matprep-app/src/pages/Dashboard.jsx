@@ -11,8 +11,8 @@ import {
 import useStore from '../store/useStore';
 import { db } from '../store/db';
 import { PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { formatDate, fmtNum, todayStr, isOpname } from '../lib/calc';
-import { buildDashboard } from '../lib/dashboard';
+import { formatDate, fmtNum, todayStr, isOpname, namaLot } from '../lib/calc';
+import { buildDashboard, materialUsageDaily } from '../lib/dashboard';
 import { buildStory } from '../lib/story';
 import StoryLoop from '../components/StoryLoop';
 import { Skel } from '../components/LoadState';
@@ -336,7 +336,7 @@ function GentaniRow({ r, ambang, i }) {
   );
 }
 
-function Trend({ daily }) {
+function Trend({ daily, nama }) {
   // Stagger kolom hanya saat pertama tampil; ganti rentang waktu memakai transisi biasa Chart.js.
   const entered = useRef(false);
   const worked = daily.filter(d => d.total > 0);
@@ -405,12 +405,103 @@ function Trend({ daily }) {
   return (
     <>
       <div className="mb-3 text-[11px] text-steel-faint">
-        {avg > 0 ? <>Garis putus = rata-rata <span className="font-semibold text-steel">{fmtNum(Math.round(avg))} kg</span> per hari kerja</> : 'Belum ada pemakaian aktual'}
+        {avg > 0 ? <>Garis putus = rata-rata <span className="font-semibold text-steel">{avg < 100 ? fmt1(avg) : fmtNum(Math.round(avg))} kg</span> per hari kerja</> : 'Belum ada pemakaian aktual'}
       </div>
-      <div className="relative h-[180px] sm:h-[210px]">
-        <Bar data={data} options={options} aria-label="Pemakaian harian" role="img" />
+      <div className="relative h-[180px] sm:h-[230px]">
+        <Bar data={data} options={options} aria-label={`Pemakaian harian ${nama}`} role="img" />
       </div>
     </>
+  );
+}
+
+const kg2 = n => fmtNum(Math.round(n * 100) / 100);
+
+// Produksi dan pemakaian hari ini per material; klik material untuk melihat riwayat hariannya di grafik.
+function HarianTile({ d, shifts }) {
+  const [pilih, setPilih] = useState(null); // null = semua material
+  const { products, materials, lot, rencana, pcs, kg } = d.usageToday;
+  const material = materials.some(m => m.material === pilih) ? pilih : null;
+  const nama = material ?? 'Semua material';
+  const daily = material ? materialUsageDaily(shifts, material, todayStr(), d.daily.length) : d.daily;
+  const baris = [{ material: null, kg, per: null, perLot: lot > 0 ? kg / lot : null }, ...materials];
+  const sel = 'px-2 py-1.5 text-right tabular-nums';
+  return (
+    <section className="tile tone-blue md:col-span-12">
+      <TileHead label="Pemakaian harian" meta={`Hari ini ${formatDate(todayStr())} · produksi dan kg per material`} />
+      <div className="tile-body grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <h3 className="text-xs font-semibold text-steel">Produksi hari ini</h3>
+            <span className="readout text-xl">{fmtNum(lot)}</span>
+            <span className="text-[11px] text-steel-faint">dari {fmtNum(rencana)} lot besar · {fmtNum(pcs)} pcs</span>
+          </div>
+          {products.length === 0 ? (
+            <p className="mt-2 text-[11px] text-steel-faint">Belum ada bon atau tapping hari ini.</p>
+          ) : (
+            <ul className="m-0 mt-2.5 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3">
+              {products.map(x => (
+                <li key={x.p} className="well !p-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-paper">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PRODUCT_TONES[x.p].color }} />{namaLot(x.p)}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold tabular-nums text-paper">
+                    {fmtNum(x.lot)}<span className="text-[11px] font-medium text-steel-faint"> / {fmtNum(x.rencana)} lot</span>
+                  </div>
+                  <div className="text-[11px] tabular-nums text-steel-faint">{fmtNum(x.pcs)} pcs</div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mb-1 mt-5 text-xs font-semibold text-steel">{nama}, kg per hari · {daily.length} hari terakhir</h3>
+          <Trend key={nama} daily={daily} nama={nama} />
+        </div>
+
+        <div className="min-w-0">
+          {materials.length === 0 ? (
+            <Empty>Pemakaian per material muncul setelah tapping pertama hari ini masuk dari CASPER.</Empty>
+          ) : (
+            <table className="w-full text-xs">
+              <caption className="sr-only">Pemakaian hari ini per material dalam kg</caption>
+              <thead>
+                <tr className="text-[10px] text-steel-faint">
+                  <th scope="col" className="px-2 pb-2 text-left font-semibold">Material</th>
+                  {products.map(x => <th key={x.p} scope="col" className="hidden px-2 pb-2 text-right font-semibold sm:table-cell">{namaLot(x.p)}</th>)}
+                  <th scope="col" className="px-2 pb-2 text-right font-semibold">kg/lot</th>
+                  <th scope="col" className="px-2 pb-2 text-right font-semibold">Hari ini (kg)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {baris.map(m => {
+                  const aktif = material === m.material;
+                  return (
+                    <tr key={m.material ?? 'semua'} className={`border-t border-white/[0.05] ${aktif ? 'bg-white/[0.06]' : ''}`}>
+                      <th scope="row" className="p-0 text-left font-semibold">
+                        <button type="button" aria-pressed={aktif} onClick={() => setPilih(m.material)}
+                          className={`w-full px-2 py-1.5 text-left transition-colors hover:text-signal ${aktif ? 'text-signal' : 'text-paper'}`}>
+                          {m.material ?? 'Semua material'}
+                        </button>
+                      </th>
+                      {products.map(x => (
+                        <td key={x.p} className={`${sel} hidden text-steel-faint sm:table-cell`}>
+                          {m.per ? (m.per[x.p] ? kg2(m.per[x.p]) : '—') : kg2(materials.reduce((a, y) => a + (y.per[x.p] ?? 0), 0))}
+                        </td>
+                      ))}
+                      <td className={`${sel} text-steel`}>{m.perLot === null ? '—' : kg2(m.perLot)}</td>
+                      <td className={`${sel} font-semibold text-paper`}>{kg2(m.kg)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {materials.length > 0 && (
+            <p className="mt-3 text-[10px] leading-relaxed text-steel-faint">
+              Klik material untuk melihat grafik hariannya. kg/lot = kg hari ini dibagi lot produk yang memakai material itu.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -580,6 +671,8 @@ export default function Dashboard() {
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
+          {hasData && <HarianTile d={d} shifts={shifts} />}
+
           {activeShift && <CatatanLot key={`${activeShift.id}-${segar.n}`} shiftId={activeShift.id} />}
 
           <section className="tile tone-patina md:col-span-12">
@@ -621,18 +714,13 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="tile tone-blue md:col-span-5">
-            <TileHead label="Pemakaian harian" meta={`kg · ${d.daily.length} hari terakhir`} />
-            <div className="tile-body"><Trend daily={d.daily} /></div>
-          </section>
-
           <BonTodayTile
             data={d.bonToday}
             navigate={navigate}
             defaultShift={activeShift?.shift ?? d.bonToday.bons.at(-1)?.shift ?? 'Red'}
           />
 
-          <section className="tile tone-lichen md:col-span-7">
+          <section className="tile tone-lichen md:col-span-12">
             <TileHead label="Aktivitas shift" meta="5 terakhir">
               <button className="btn btn-ghost btn-xs" onClick={() => navigate('riwayat')}>Semua<ChevronRight size={12} /></button>
             </TileHead>

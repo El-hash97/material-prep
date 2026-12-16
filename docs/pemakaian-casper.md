@@ -49,6 +49,16 @@ di tombol **Tabel**. Kode: `src/components/GrafikLot.jsx`, hitungannya `grafikLo
   ditanya dulu, dan tulisan "berhasil disimpan" baru muncul setelah server menjawab.
 - Batas ini hanya menandai grafik; stok, bon, dan batas minimum stok tidak terpengaruh. **Reset ke Default** ikut menghapusnya.
 
+## Pemakaian harian dan produksi hari ini
+
+Kartu **Pemakaian harian** di Dashboard (hitungannya `usageToday` di `src/lib/dashboard.js`):
+
+- "Hari ini" = semua bon bertanggal hari ini, Red dan White dijumlahkan. 2TR dan 1TR digabung sebagai TR.
+- Produksi = lot besar (tapping) yang tercatat dari CASPER dibanding lot rencana bon; pcs = lot × rasio konversi × pcs per lot kecil.
+  Bon Closed tanpa catatan CASPER memakai lot rencananya. Tapping yang tidak punya catatan material tidak terhitung.
+- kg/lot = kg hari ini ÷ lot produk yang memakai material itu. Klik material untuk grafik hariannya (7 atau 30 hari, ikut pilihan di atas).
+- Jumlah lot berasal dari `lotProduk` di `GET /api/data` (tanpa perubahan tabel).
+
 ## Stok Saat Ini dan Reset Data
 
 **Stok Saat Ini** (Buat Bon, hanya saat tidak ada shift *Open*) menyimpan hasil hitung fisik sebagai catatan *Closed* dengan

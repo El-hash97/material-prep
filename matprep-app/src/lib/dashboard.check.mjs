@@ -108,6 +108,23 @@ assert.equal(materialUsageDaily(shifts, 'Sn', today, 14).at(-1).total, 4);
 assert.equal(materialUsageDaily(shifts, 'Cu', today, 14).reduce((a, h) => a + h.total, 0), 0); // pemakaian null = 0
 assert.ok(d.attention.some(a => a.level === 'crit' && a.text === 'Sn di bawah minimum'));
 
+// Produksi dan pemakaian hari ini: shift Closed tanpa catatan CASPER memakai lot rencana (10 lot × 3 × pcs 2TR).
+assert.equal(d.usageToday.lot, 10);
+assert.equal(d.usageToday.kg, 54); // LMC 50 + Sn 4, Cu belum tercatat
+assert.equal(d.usageToday.materials[0].perLot, 5); // 50 kg / 10 lot
+// Shift Open dengan catatan CASPER: lot = tapping (lotProduk), 1TR masuk TR; kg per produk terpisah; shift hari lain tidak ikut.
+const openLot = {
+  ...closed(today, 'White', [line('Carbon', {}), line('Cu', {})]), status: 'Open', lotBesarMap: { '2TR': 30, KAI: 7 },
+  lot: [
+    { produk: '2TR', material: 'Carbon', kg: 90, lot: 1, lotProduk: 3 }, { produk: '1TR', material: 'Carbon', kg: 10, lot: 1, lotProduk: 1 },
+    { produk: 'KAI', material: 'Carbon', kg: 44, lot: 1, lotProduk: 2 }, { produk: 'KAI', material: 'Cu', kg: 8, lot: 2, lotProduk: 2 },
+  ],
+};
+const hari = buildDashboard([openLot, shifts[1]], { ...DEFAULT_SETTINGS, rasioKonversi: 3, pcsPerLotKecil: { '2TR': 15, '1TR': 15, KAI: 120, CRANK: 45 } }, 7, today).usageToday;
+assert.deepEqual(hari.products, [{ p: '2TR', lot: 4, rencana: 30, pcs: 180 }, { p: 'KAI', lot: 2, rencana: 7, pcs: 720 }]);
+assert.deepEqual(hari.materials, [{ material: 'Carbon', kg: 144, per: { '2TR': 100, KAI: 44 }, perLot: 24 }, { material: 'Cu', kg: 8, per: { KAI: 8 }, perLot: 4 }]);
+assert.equal(buildDashboard([{ ...openLot, lot: undefined }], settings, 7, today).usageToday.lot, 0); // Open tanpa catatan = belum produksi
+
 // Shift Open: stok = sisa + bon; status dari stok sekarang, proyeksi akhir shift hanya informasi.
 const open = { ...closed(today, 'White', [line('LMC', { sisaStok: 120, bonFinal: 100, totalTepat: 150 })]), status: 'Open' };
 const lmc = buildDashboard([open, ...shifts], settings, 7, today).stock.find(r => r.material === 'LMC');

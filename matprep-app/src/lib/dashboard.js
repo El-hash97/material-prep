@@ -1,5 +1,5 @@
 import { PRODUCTS, DEFAULT_SETTINGS } from '../constants/defaults';
-import { getAllMaterials, effBonFinal, gentaniUsage, karungOf, lotKg, isOpname } from './calc';
+import { getAllMaterials, effBonFinal, gentaniUsage, karungOf, lotKg, isOpname, kunciLot } from './calc';
 
 // Tanggal disimpan sebagai 'YYYY-MM-DD'; aritmetika hari memakai UTC agar tidak bergeser zona waktu.
 export function addDays(dateStr, n) {
@@ -131,6 +131,36 @@ export function bonToday(shifts, today) {
   };
 }
 
+// Produksi dan pemakaian per material pada satu tanggal. Lot produksi = tapping CASPER; shift Closed tanpa catatan CASPER memakai
+// lot rencananya (sama dengan pakaiOf), shift Open tanpa catatan = belum ada produksi. 2TR dan 1TR digabung (kunciLot).
+export function usageToday(shifts, settings, today) {
+  const pcsPer = { ...DEFAULT_SETTINGS.pcsPerLotKecil, ...settings.pcsPerLotKecil };
+  const produksi = {}, kgMat = {};
+  for (const s of shifts) {
+    if (s.tanggal !== today || isOpname(s)) continue;
+    const adaCatatan = (s.lot ?? []).length > 0;
+    for (const p of PRODUCTS) {
+      const rencana = s.lotBesarMap?.[p] ?? 0;
+      const lot = adaCatatan ? s.lot.find(r => r.produk === p)?.lotProduk ?? 0 : s.status === 'Closed' ? rencana : 0;
+      const x = produksi[kunciLot(p)] ??= { p: kunciLot(p), lot: 0, rencana: 0, pcs: 0 };
+      x.lot += lot; x.rencana += rencana; x.pcs += lot * (settings.rasioKonversi ?? 3) * (pcsPer[p] ?? 0);
+    }
+    for (const l of s.bonLines ?? []) {
+      const m = kgMat[l.material] ??= { material: l.material, kg: 0, per: {} };
+      m.kg += pakaiOf(s, l);
+      for (const r of s.lot ?? []) if (r.material === l.material) m.per[kunciLot(r.produk)] = (m.per[kunciLot(r.produk)] ?? 0) + r.kg;
+    }
+  }
+  const products = Object.values(produksi).filter(x => x.lot > 0 || x.rencana > 0);
+  const memakai = (p, m) => m.per[p] > 0 || PRODUCTS.some(q => kunciLot(q) === p && settings.materials?.[q]?.[m.material] > 0);
+  const materials = Object.values(kgMat).filter(m => m.kg !== 0).map(m => {
+    const lot = products.filter(x => memakai(x.p, m)).reduce((a, x) => a + x.lot, 0);
+    return { ...m, perLot: lot > 0 ? m.kg / lot : null };
+  }).sort((a, b) => b.kg - a.kg);
+  const sum = (list, k) => list.reduce((a, x) => a + x[k], 0);
+  return { products, materials, lot: sum(products, 'lot'), rencana: sum(products, 'rencana'), pcs: sum(products, 'pcs'), kg: sum(materials, 'kg') };
+}
+
 // Riwayat pemakaian satu material per hari, `days` hari sampai `today`.
 export function materialUsageDaily(shifts, material, today, days = 14) {
   const kg = s => (s.bonLines ?? []).filter(l => l.material === material).reduce((a, l) => a + pakaiOf(s, l), 0);
@@ -195,6 +225,7 @@ export function buildDashboard(semua, settings, period, today) {
     recent: shifts.slice(0, 5).map(s => ({ ...s, bonKg: s.bonLines.reduce((a, l) => a + effBonFinal(l), 0) })),
     activeShift: shifts.find(s => s.status === 'Open') ?? null,
     bonToday: bonToday(shifts, today),
+    usageToday: usageToday(shifts, settings, today),
     plan: planSummary(shifts.find(s => s.status === 'Open') ?? shifts[0], settings),
   };
 }

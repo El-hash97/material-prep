@@ -65,6 +65,8 @@ await panggil('POST', 'shifts', { id: 'A', status: 'Open', bonLines: [] });
 assert.deepEqual(await kg(), { 'A/Carbon': 40, 'A/LMC': 2.4 });
 const dua = await kirim('POST', 'pemakaian', catatan(2, [{ material: 'LMC', kg: 2.4 }], { waktu: '2026-12-15T08:30:00+07:00' }));
 assert.deepEqual([dua.status, dua.body.shiftId, dua.body.peringatan], [201, 'A', ['LMC 2.4 kg sama dengan catatan sebelumnya (CASPER-1)']]);
+// jumlah produksi: 2 tapping = 2 lot di setiap baris, walau Carbon hanya tercatat di satu tapping
+assert.deepEqual((await panggil('GET', 'data')).body.lot.map(r => [r.material, r.lot, r.lotProduk]).sort(), [['Carbon', 1, 2], ['LMC', 2, 2]]);
 
 // --- koreksi di shift Open: ditulis ulang ---
 assert.equal((await kirim('PUT', 'pemakaian/CASPER-2', catatan(2, [{ material: 'LMC', kg: 3 }]))).body.status, 'updated');

@@ -105,8 +105,14 @@ export async function tanganiPemakaian(sql, method, idPath, body) {
 }
 
 // Ringkasan untuk layar: jumlah kg per shift, produk, material (penyesuaian ikut dijumlahkan).
-export const ringkasanLot = sql => sql`select shift_id as "shiftId", produk, material, sum(kg)::float8 as kg, sum(lot_besar)::float8 as lot
-  from pemakaian_lot group by shift_id, produk, material`;
+// lot = lot yang memakai material itu; lotProduk = semua lot produk itu di shift tersebut (satu tapping dihitung sekali).
+export const ringkasanLot = sql => sql`with per_tapping as (
+    select shift_id, produk, max(lot_besar) as n from pemakaian_lot where jenis = 'lot' group by shift_id, produk, external_id
+  ), produksi as (select shift_id, produk, sum(n) as lot from per_tapping group by shift_id, produk)
+  select p.shift_id as "shiftId", p.produk, p.material, sum(p.kg)::float8 as kg, sum(p.lot_besar)::float8 as lot,
+    coalesce(max(d.lot), 0)::float8 as "lotProduk"
+  from pemakaian_lot p left join produksi d on coalesce(d.shift_id, '') = coalesce(p.shift_id, '') and d.produk = p.produk
+  group by p.shift_id, p.produk, p.material`;
 
 // Daftar catatan satu shift, terbaru di depan; id 'menunggu' = belum punya shift.
 export const daftarCatatan = (sql, id) => sql`select external_id as "externalId", jenis, produk, waktu, casper,
