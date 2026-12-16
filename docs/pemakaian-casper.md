@@ -76,6 +76,9 @@ wajib `exp`) atau PIN. `/api/pemakaian` tidak memakai sesi, hanya Bearer.
 di folder `matprep-app/db-lokal.local/`; Neon tidak disentuh. Pengaturan contoh dan "Silicon FCD" diisi otomatis saat folder itu
 baru dibuat. Untuk mulai dari kosong: matikan server, lalu hapus folder itu.
 
+Data contoh (20 charge, 2TR/KAI/CRANK, furnace 1 sampai 4): `node tools/isi-contoh.mjs`, hapus lagi dengan `--hapus` sebelum shift
+ditutup. Skrip menolak jalan tanpa `LOCAL_DB=1`.
+
 Cek otomatis di `matprep-app`: `node netlify/lib/pemakaian.check.mjs` dan `node src/lib/dashboard.check.mjs`.
 
 ## Memasang di produksi
