@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { db } from '../store/db';
-import { fmtNum } from '../lib/calc';
+import { fmtNum, namaLot } from '../lib/calc';
 import GrafikLot from './GrafikLot';
 
 const jam = iso => new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -58,7 +58,7 @@ export default function CatatanLot({ shiftId, className = 'md:col-span-12' }) {
                     <td className="px-3 py-2.5 tabular-nums text-paper">{r.casper?.chargeNo ?? '—'}</td>
                     <td className="px-3 py-2.5 tabular-nums text-paper">{r.casper?.tappingNo ?? '—'}</td>
                     <td className="px-3 py-2.5 text-steel">
-                      {r.produk}
+                      {namaLot(r.produk)}
                       {r.jenis === 'penyesuaian' && <div className="text-[10px] font-semibold text-signal">Koreksi shift tertutup</div>}
                     </td>
                     <td className="px-3 py-2.5">

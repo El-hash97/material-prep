@@ -37,8 +37,9 @@ Header: `Authorization: Bearer <INGEST_API_KEY>`.
 Kartu **Pemakaian dari CASPER** (Dashboard dan Tutup Shift) menampilkan grafik garis untuk satu produk dan satu material; tabel lama ada
 di tombol **Tabel**. Kode: `src/components/GrafikLot.jsx`, hitungannya `grafikLot` dan `statusLot` di `src/lib/calc.js`.
 
-- Satu titik = satu tapping = satu lot. Labelnya no. tapping dan tanggal produksi, karena no. tapping mulai lagi dari 1 tiap hari.
-  Ini bukan no. lot Moulding.
+- Satu titik = satu tapping = satu lot besar, sampai sekitar 45 per shift. Sumbu X hanya no. tapping CASPER, yang mulai lagi dari 1 tiap
+  shift; waktunya terlihat saat titik disentuh. Ini bukan no. lot Moulding.
+- 2TR dan 1TR digabung sebagai **TR** di kartu ini dan di batasnya (tersimpan di kunci `2TR`). Buat Bon, stok, dan Riwayat tetap memisahkannya.
 - Isinya hanya lot di shift itu. Koreksi shift tertutup hanya ada di Tabel.
 - Lot yang tidak memakai material itu (0 kg) tidak punya titik dan tidak dinilai terhadap batas.
 - Batas min dan maks diatur per produk dan material di **Pengaturan → Batas Pemakaian per Lot**, tersimpan di `settings.batasLot`
@@ -76,8 +77,8 @@ wajib `exp`) atau PIN. `/api/pemakaian` tidak memakai sesi, hanya Bearer.
 di folder `matprep-app/db-lokal.local/`; Neon tidak disentuh. Pengaturan contoh dan "Silicon FCD" diisi otomatis saat folder itu
 baru dibuat. Untuk mulai dari kosong: matikan server, lalu hapus folder itu.
 
-Data contoh (20 charge, 2TR/KAI/CRANK, furnace 1 sampai 4): `node tools/isi-contoh.mjs`, hapus lagi dengan `--hapus` sebelum shift
-ditutup. Skrip menolak jalan tanpa `LOCAL_DB=1`.
+Data contoh satu shift (45 lot dari 20 charge, TR/KAI/CRANK, furnace 1 sampai 4): `node tools/isi-contoh.mjs`, hapus lagi dengan
+`--hapus` sebelum shift ditutup. `--mulai=3` melewati lot 1 dan 2 bila sudah ada dari CASPER. Skrip menolak jalan tanpa `LOCAL_DB=1`.
 
 Cek otomatis di `matprep-app`: `node netlify/lib/pemakaian.check.mjs` dan `node src/lib/dashboard.check.mjs`.
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Save, RotateCcw, CheckCircle, Info, Plus, Trash2, AlertTriangle, SlidersHorizontal, FlaskConical, Boxes } from 'lucide-react';
 import { db } from '../store/db';
 import { DEFAULT_SETTINGS, PRODUCTS, PRODUCT_TONES } from '../constants/defaults';
-import { getAllMaterials, calcGentani, fmtGentani, batasLotSalah } from '../lib/calc';
+import { getAllMaterials, calcGentani, fmtGentani, batasLotSalah, kunciLot, namaLot } from '../lib/calc';
 import useStore from '../store/useStore';
 
 export default function Settings() {
@@ -391,20 +391,20 @@ export default function Settings() {
             </div>
           </div>
           <div className="tile-body">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {PRODUCTS.map(p => (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {PRODUCTS.filter(p => kunciLot(p) === p).map(p => (
                 <div key={p} className="min-w-0">
                   <div className="mb-2 grid grid-cols-[1fr_88px_88px] items-end gap-2 border-b border-white/[0.06] pb-2">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PRODUCT_TONES[p].color }} />
-                      <span className="font-display text-lg font-semibold text-paper">{p}</span>
+                      <span className="font-display text-lg font-semibold text-paper">{namaLot(p)}</span>
                     </div>
                     <span className="text-right text-[10px] font-semibold text-steel-dim">Min</span>
                     <span className="text-right text-[10px] font-semibold text-steel-dim">Maks</span>
                   </div>
                   <div className="space-y-1.5">
                     {Object.keys(settings.materials[p] ?? {}).map(mat => {
-                      const salah = batasSalah.includes(`${mat} (${p})`);
+                      const salah = batasSalah.includes(`${mat} (${namaLot(p)})`);
                       return (
                         <div key={mat} className="grid grid-cols-[1fr_88px_88px] items-center gap-2">
                           <span className={`truncate text-xs ${salah ? 'font-semibold text-danger' : 'text-steel'}`} title={mat}>{mat}</span>
@@ -412,7 +412,7 @@ export default function Settings() {
                             <input
                               key={ujung} type="number" min="0" step="any" className="form-control py-1.5 text-right text-xs"
                               value={settings.batasLot?.[p]?.[mat]?.[ujung] ?? 0}
-                              aria-label={`Batas ${nama} ${mat} per lot ${p}`} aria-invalid={salah}
+                              aria-label={`Batas ${nama} ${mat} per lot ${namaLot(p)}`} aria-invalid={salah}
                               onChange={e => setBatas(p, mat, ujung, e.target.value)}
                             />
                           ))}
@@ -424,7 +424,7 @@ export default function Settings() {
               ))}
             </div>
             <p className="mt-4 text-[10px] leading-relaxed text-steel-faint">
-              CASPER mengirim semua TR sebagai 2TR, jadi batas 1TR belum terpakai. Carbon dan Silicon dicatat per charge, jadi kg-nya bisa terkumpul di tapping pertama.
+              TR berlaku untuk 2TR dan 1TR. Carbon dan Silicon dicatat per charge, jadi kg-nya bisa terkumpul di tapping pertama.
             </p>
           </div>
         </section>
