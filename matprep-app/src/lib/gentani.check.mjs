@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
-const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const vite = await createServer({ cacheDir: 'node_modules/.vite-cek', server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const { gentaniUsage, calcGentani, fmtGentani } = await vite.ssrLoadModule('/src/lib/calc.js');
 const { DEFAULT_SETTINGS } = await vite.ssrLoadModule('/src/constants/defaults.js');
 
