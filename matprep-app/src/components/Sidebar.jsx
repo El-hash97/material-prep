@@ -83,15 +83,11 @@ function SidebarContent({ mobile, page, hasOpen, collapsed, navigate, onToggle, 
               aria-expanded={!collapsed}
               aria-keyshortcuts={IS_MAC ? 'Meta+B' : 'Control+B'}
               aria-label={collapsed ? 'Lebarkan menu' : 'Ciutkan menu'}
-              className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-[4px] pl-[15px] pr-2.5 text-xs font-semibold text-steel-dim transition-colors duration-150 hover:bg-white/[0.05] hover:text-paper"
+              title={`${collapsed ? 'Lebarkan' : 'Ciutkan'} menu (${TOGGLE_KEYS})`}
+              className="flex h-10 w-12 items-center rounded-[4px] pl-[15px] text-steel-dim transition-colors duration-150 hover:bg-white/[0.05] hover:text-paper"
             >
               <ChevronsLeft size={17} className={`sb-chevron shrink-0 ${collapsed ? 'rotate-180' : ''}`} />
-              <span className="sb-fade">Ciutkan menu</span>
-              <kbd className="sb-fade ml-auto rounded-[3px] border border-white/10 px-1.5 py-px font-sans text-[10px] font-semibold text-steel-faint">
-                {TOGGLE_KEYS}
-              </kbd>
             </button>
-            <span className="sb-tip" aria-hidden="true">Lebarkan menu <span className="ml-1.5 text-steel-faint">{TOGGLE_KEYS}</span></span>
           </div>
         )}
         <div className="sb-fade mb-2 px-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-steel-faint" aria-hidden="true">
