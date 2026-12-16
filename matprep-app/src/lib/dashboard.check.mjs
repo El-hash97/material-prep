@@ -33,6 +33,7 @@ assert.deepEqual(Object.keys(gLot['2TR'].materials), ['LMC', 'Carbon', 'Lama']);
 assert.deepEqual(gLot['2TR'].materials.Carbon.kg, [null, 58]);
 assert.deepEqual(gLot['2TR'].materials.Carbon.status, [null, 'atas']);
 assert.deepEqual(grafikLot([], setBatas), {});
+assert.deepEqual(Object.keys(grafikLot(['CRANK', 'BARU', 'KAI', '1TR'].map(produk => ({ jenis: 'lot', produk, bahan: [] })), setBatas)), ['2TR', 'KAI', 'CRANK', 'BARU']); // TR selalu pertama
 // 1TR dan 2TR satu produk TR: lot digabung, batas 1TR lama diabaikan
 const gTR = grafikLot([{ jenis: 'lot', produk: '1TR', bahan: [{ material: 'Carbon', kg: 60 }] }, { jenis: 'lot', produk: '2TR', bahan: [{ material: 'Carbon', kg: 45 }] }], setBatas);
 assert.deepEqual(Object.keys(gTR), ['2TR']);

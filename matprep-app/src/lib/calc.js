@@ -200,11 +200,13 @@ export function batasLotSalah(settings) {
 }
 
 // Catatan CASPER satu shift (terbaru di depan) → { produk: { lots terlama di depan, materials: { nama: { batas, kg[], status[] } } } }.
-// Koreksi shift tertutup tidak ikut; kg null = lot tidak memakai material itu.
+// Urutan produk tetap: TR, KAI, CRANK, lalu produk lain. Koreksi shift tertutup tidak ikut; kg null = lot tidak memakai material itu.
 export function grafikLot(rows, settings) {
   const lots = {};
   for (const r of rows) if (r.jenis === 'lot') (lots[kunciLot(r.produk)] ??= []).unshift(r);
-  return Object.fromEntries(Object.entries(lots).map(([produk, list]) => {
+  const urutan = [...new Set([...PRODUCTS, ...Object.keys(lots)])].filter(p => lots[p]);
+  return Object.fromEntries(urutan.map(produk => {
+    const list = lots[produk];
     const dipakai = new Set(list.flatMap(r => r.bahan.filter(b => b.kg > 0).map(b => b.material)));
     const urut = [...new Set([...Object.keys(settings.materials?.[produk] ?? {}), ...dipakai])].filter(m => dipakai.has(m));
     return [produk, {

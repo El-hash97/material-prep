@@ -4,7 +4,7 @@ import { Line } from 'react-chartjs-2';
 import { TriangleAlert } from 'lucide-react';
 import { db } from '../store/db';
 import { PRODUCT_TONES } from '../constants/defaults';
-import { fmtNum, grafikLot, kunciLot, namaLot } from '../lib/calc';
+import { fmtNum, grafikLot, namaLot } from '../lib/calc';
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -118,7 +118,7 @@ export default function GrafikLot({ rows }) {
   const [pilihProduk, setProduk] = useState(null);
 
   const data = grafikLot(rows, db.getSettings());
-  const produk = data[pilihProduk] ? pilihProduk : kunciLot(rows.find(r => r.jenis === 'lot')?.produk); // awal: produk tapping terakhir
+  const produk = data[pilihProduk] ? pilihProduk : Object.keys(data)[0]; // awal: TR, atau produk pertama yang ada
   if (!produk) return <p className="text-xs text-steel-faint">Belum ada lot di shift ini. Koreksi shift tertutup ada di Tabel.</p>;
   const { lots, materials } = data[produk];
 
