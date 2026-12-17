@@ -682,9 +682,9 @@ export default function Dashboard() {
             <div className="tile-body"><StoryLoop story={story} /></div>
           </section>
 
-          {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} ambang={ambang} />}
-
           {activeShift && <CatatanLot key={activeShift.id} shiftId={activeShift.id} versi={segar.n} />}
+
+          {hasData && <HarianTile d={d} shifts={shifts} riwayat={period > 1} ambang={ambang} />}
 
           <section className="tile tone-blue md:col-span-7">
             <TileHead label="Pemakaian vs gentani" meta={`Berjalan sejak tapping pertama · % dari batas · ┃ ${ambang}% waspada · ┃ 100% batas`} />
