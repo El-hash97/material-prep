@@ -256,11 +256,10 @@ function Toggle({ on, onClick, children }) {
 }
 
 // lines: [{ material, sisaStok, totalTepat, bonFinal, bonFinalOverride }]
-export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre', area = false, onSelect }) {
+export default function MejaInokulasi3D({ lines, stokMinimum = {}, kapasitas = {}, mode = 'pre', area = false }) {
   const viewRef = useRef(null);
   const apiRef = useRef(null);
   const [sel, setSel] = useState(null);
-  useEffect(() => { if (sel) onSelect?.(sel); }, [sel, onSelect]);
   const [lidsOpen, setLidsOpen] = useState(true);
   const [tagsOn, setTagsOn] = useState(true);
   const [xray, setXray] = useState(false);
