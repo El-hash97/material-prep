@@ -56,5 +56,7 @@ export async function masuk(cara, body) {
   }
   const iat = now();
   const token = tandaTangan({ iss: 'matprep', ...orang, iat, exp: iat + UMUR }, process.env.SESSION_SECRET);
-  return `${COOKIE}=${token}; Path=/; Max-Age=${UMUR}; HttpOnly; Secure; SameSite=Lax`;
+  // CASPER membuka MatPrep di iframe dari alamat lain: perlu SameSite=None. Partitioned mengikat cookie ke situs CASPER itu saja.
+  const lintas = cara === 'casper' ? 'None; Partitioned' : 'Lax';
+  return `${COOKIE}=${token}; Path=/; Max-Age=${UMUR}; HttpOnly; Secure; SameSite=${lintas}`;
 }

@@ -41,7 +41,9 @@ const pin = await panggil('POST', 'sesi/pin', { pin: 'pin-uji' });
 assert.match(pin.cookie, /HttpOnly; Secure; SameSite=Lax/);
 // token CASPER mentah tidak bisa dipakai sebagai cookie sesi
 assert.equal((await panggil('GET', 'data', undefined, { cookie: `matprep_sesi=${token()}` })).status, 401);
-cookie = (await panggil('POST', 'sesi/casper', { token: token() })).cookie.split(';')[0];
+const casper = await panggil('POST', 'sesi/casper', { token: token() });
+assert.match(casper.cookie, /HttpOnly; Secure; SameSite=None; Partitioned/); // iframe CASPER di alamat lain
+cookie = casper.cookie.split(';')[0];
 assert.equal((await panggil('GET', 'data')).status, 200);
 
 // --- ingest: kunci dan validasi ---

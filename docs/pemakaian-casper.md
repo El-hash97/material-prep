@@ -83,6 +83,8 @@ jumlah penuh.
 
 Semua data butuh sesi (cookie `HttpOnly`). Ada dua cara masuk: token dari CASPER (`/#casper_token=<JWT>`, HS256, `iss=casper`,
 wajib `exp`) atau PIN. `/api/pemakaian` tidak memakai sesi, hanya Bearer.
+Cookie dari token CASPER memakai `SameSite=None; Partitioned` supaya MatPrep tetap masuk di dalam iframe CASPER yang beralamat lain;
+cookie dari PIN tetap `SameSite=Lax`.
 
 | Env | Isi |
 |---|---|
