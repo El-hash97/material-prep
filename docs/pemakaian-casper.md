@@ -128,3 +128,11 @@ Tabel `settings` dan `shifts` tidak diubah migrasi. Yang perlu diketahui:
 ## Belum diuji
 
 Neon dan Netlify sungguhan (hanya PGlite lokal), serta beberapa kiriman yang datang bersamaan.
+
+## Situs presentasi (Vercel)
+
+`https://matprep-theta.vercel.app` terbit otomatis dari `main` dan dipakai untuk presentasi bersama repo `casper-melting`.
+
+- Env di tabel atas harus diisi di Vercel; `INGEST_API_KEY` dan `CASPER_SSO_SECRET` sama dengan `casper-melting`. Setelah env berubah, Redeploy.
+- `DATABASE_URL` di Vercel menunjuk branch Neon `demo-presentasi`, bukan `main`, supaya tapping contoh tidak masuk ke bon asli.
+- Situs Netlify `material-produksi` tetap versi lama selama commit teratas tiap push ke `main` memuat `[skip netlify]`.
