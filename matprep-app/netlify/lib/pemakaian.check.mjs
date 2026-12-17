@@ -39,6 +39,13 @@ assert.equal((await panggil('POST', 'sesi/pin', { pin: 'salah' })).status, 401);
 assert.equal((await panggil('POST', 'sesi/pin', {})).status, 401);
 const pin = await panggil('POST', 'sesi/pin', { pin: 'pin-uji' });
 assert.match(pin.cookie, /HttpOnly; Secure; SameSite=Lax/);
+// situs demo: TANPA_PIN=1 membuka layar, tetapi kiriman mesin dan reset tetap terkunci
+process.env.TANPA_PIN = '1';
+assert.equal((await panggil('GET', 'data')).status, 200, 'TANPA_PIN membuka data');
+assert.equal((await panggil('POST', 'pemakaian', {})).status, 401, 'TANPA_PIN tidak membuka ingest');
+assert.equal((await panggil('POST', 'reset', { pin: 'salah' })).status, 403, 'TANPA_PIN tidak membuka reset');
+delete process.env.TANPA_PIN;
+assert.equal((await panggil('GET', 'data')).status, 401, 'tanpa env tetap butuh sesi');
 // token CASPER mentah tidak bisa dipakai sebagai cookie sesi
 assert.equal((await panggil('GET', 'data', undefined, { cookie: `matprep_sesi=${token()}` })).status, 401);
 const casper = await panggil('POST', 'sesi/casper', { token: token() });

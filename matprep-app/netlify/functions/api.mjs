@@ -30,8 +30,8 @@ export async function handle(req, path) {
       return cookie ? json({ ok: true }, 200, { 'Set-Cookie': cookie }) : json({ error: 'tidak_berwenang' }, 401);
     }
 
-    // Semua endpoint layar di bawah ini butuh sesi.
-    if (!bacaSesi(req)) return json({ error: 'perlu_masuk' }, 401);
+    // Semua endpoint layar di bawah ini butuh sesi. TANPA_PIN=1 (khusus situs demo) membukanya untuk siapa saja yang punya tautan.
+    if (!bacaSesi(req) && process.env.TANPA_PIN !== '1') return json({ error: 'perlu_masuk' }, 401);
 
     if (req.method === 'GET' && res === 'catatan-lot' && id) return json(await daftarCatatan(sql, id));
 

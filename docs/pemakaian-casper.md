@@ -90,7 +90,8 @@ cookie dari PIN tetap `SameSite=Lax`.
 |---|---|
 | `INGEST_API_KEY`, `CASPER_SSO_SECRET` | sama dengan `backend\.env` CASPER |
 | `SESSION_SECRET` | acak, khusus MatPrep |
-| `MATPREP_PIN` | PIN untuk pengguna tanpa akun CASPER |
+| `MATPREP_PIN` | PIN untuk pengguna tanpa akun CASPER; juga wajib untuk Reset Data |
+| `TANPA_PIN` | `1` = siapa pun yang punya tautan bisa melihat dan mengubah data tanpa masuk. **Hanya untuk situs demo**, jangan di produksi |
 
 ## Uji lokal tanpa Neon
 
