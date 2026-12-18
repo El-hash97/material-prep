@@ -137,3 +137,15 @@ Neon dan Netlify sungguhan (hanya PGlite lokal), serta beberapa kiriman yang dat
 - Env di tabel atas harus diisi di Vercel; `INGEST_API_KEY` dan `CASPER_SSO_SECRET` sama dengan `casper-melting`. Setelah env berubah, Redeploy.
 - `DATABASE_URL` di Vercel menunjuk branch Neon `demo-presentasi`, bukan `main`, supaya tapping contoh tidak masuk ke bon asli.
 - Situs Netlify `material-produksi` tetap versi lama selama commit teratas tiap push ke `main` memuat `[skip netlify]`.
+
+## Container (VPS uji bersama CASPER)
+
+`matprep-app/Dockerfile` + `matprep-app/server.mjs`: satu proses Node menyajikan `dist` dan `/api/*` lewat `handle()` yang sama
+dengan Netlify/Vercel. Service `matprep` di `docker-compose.yaml` CASPER mem-build langsung dari GitHub (`main`, folder `matprep-app`);
+panduannya di `docs/deploy-vps.md` repo CASPER.
+
+- `DB_LOKAL_DIR` diisi (compose: `/data/pglite`, volume) = PGlite seperti uji lokal, terpisah dari Neon; kosong = `DATABASE_URL`.
+- Permintaan lewat http (tanpa `X-Forwarded-Proto: https`): cookie sesi dikirim tanpa `Secure` dan dengan `SameSite=Lax`, karena
+  browser membuang cookie `Secure` di http. Cukup untuk server uji; produksi harus https.
+- Env sama dengan tabel di atas, ditambah `PORT` (bawaan 8080).
+- Coba di laptop: `npm run build`, lalu `DB_LOKAL_DIR=<folder> node server.mjs`.
